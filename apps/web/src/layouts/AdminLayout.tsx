@@ -80,7 +80,9 @@ export default function AdminLayout() {
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
   // Monitoreo es el núcleo del producto.
-  const monitoring: NavItem[] = [
+  const monitoring: NavItem[] = import.meta.env.PROD ? [
+    { to: '/admin', label: 'Estado de la red', icon: 'activity' },
+  ] : [
     { to: '/admin', label: 'Estado de la red', icon: 'activity' },
     { to: '/admin/dispositivos', label: 'Dispositivos', icon: 'router' },
     { to: '/admin/eventos', label: 'Eventos', icon: 'history' },

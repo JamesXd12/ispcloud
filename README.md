@@ -26,16 +26,18 @@ VITE_API_TARGET=http://127.0.0.1:8000
 
 El backend FastAPI existente sigue disponible en `backend/README.md`. La API Cloudflare en `apps/api` es un scaffold opcional: requiere levantar Wrangler por separado con `npm run dev:api`, y apuntar `VITE_API_TARGET=http://127.0.0.1:8787`. La primera ruta funcional es `/api/health`; todavía no migra clientes ni datos administrativos. El modo `npm run dev` por sí solo sigue siendo local y no requiere servicios.
 
-## Cloudflare (fase inicial)
+## Cloudflare
 
 - `apps/web`: frontend React existente.
 - `apps/api`: Worker Hono con assets estáticos y endpoint `/api/health`.
 - `packages/database`: esquema inicial Drizzle y migraciones D1.
 - `packages/shared-types`: contratos compartidos entre web y API.
 
-La cuenta Cloudflare tiene una base D1 llamada `ispcloud`, enlazada al Worker `ispcloud`. Workers Builds está conectado a `main` y usa la raíz del monorepo para instalar las dependencias compartidas; sus comandos apuntan explícitamente a `apps/api/wrangler.jsonc`. Compila con `npm run build` y aplica las migraciones D1 antes del despliegue. El acceso público `workers.dev` permanece desactivado.
+La cuenta Cloudflare tiene una base D1 llamada `ispcloud`, enlazada al Worker `ispcloud`. Workers Builds está conectado a `main`, compila frontend y API, aplica migraciones D1 y despliega desde `apps/api/wrangler.jsonc`.
 
-Esta integración solo confirma que el Worker y D1 responden: no hay autenticación SaaS ni CRUD de clientes, y el frontend sigue usando datos locales del navegador. No habilites rutas públicas para usuarios hasta implementar autenticación y autorización. R2 no está provisionado; Cloudflare requiere activar una suscripción para habilitarlo. El agente Python y la migración funcional de módulos siguen pendientes.
+En la nube el primer acceso se crea con el código de configuración de un solo uso, nombre, empresa, correo y contraseña. El panel usa una sesión segura y guarda los datos estructurados del tenant en D1. El modo local `npm run dev` continúa usando datos de este navegador. Los archivos adjuntos permanecen en IndexedDB del navegador hasta configurar R2; el monitoreo de red requiere el agente Python, todavía pendiente. La administración de usuarios adicionales también está pendiente.
+
+La aplicación cloud se publica en el dominio `workers.dev` después de desplegar la autenticación. No compartas el código de configuración; solo sirve para crear el primer administrador y caduca.
 
 ## Documentación
 

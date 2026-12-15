@@ -28,13 +28,13 @@ function LocalSettingsPage() {
 
 function ConnectedSettingsPage() {
   const { can } = useAuth();
-  const sections = can('admin') ? ALL : ALL.filter(option => option.value === 'cuenta');
+  const sections = import.meta.env.PROD ? ALL.filter(option => option.value === 'cuenta') : can('admin') ? ALL : ALL.filter(option => option.value === 'cuenta');
   const [params, setParams] = useSearchParams();
   const requested = params.get('seccion') as Section | null;
   const section: Section = sections.some(option => option.value === requested) ? requested! : 'cuenta';
 
   return <>
-    <PageHeader title="Configuración" note={can('admin') ? 'Tu cuenta, los usuarios del panel y el registro de actividad.' : 'Tu cuenta y tu contraseña.'} />
+    <PageHeader title="Configuración" note={sections.length > 1 ? 'Tu cuenta, los usuarios del panel y el registro de actividad.' : 'Tu cuenta y tu contraseña.'} />
     {sections.length > 1 && <div className="toolbar">
       <Segmented label="Sección" value={section} options={sections} onChange={value => setParams(value === 'cuenta' ? {} : { seccion: value }, { replace: true })} />
     </div>}

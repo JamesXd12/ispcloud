@@ -74,6 +74,7 @@ export function PhotosSection({ customerId }: { customerId: string }) {
   const rule = attachmentRules.foto;
 
   return <div className="stack">
+    {import.meta.env.PROD && <p className="muted small">Los archivos se guardan solo en este navegador hasta habilitar el almacenamiento R2.</p>}
     <DropZone title="Arrastra fotografías aquí" hint={rule.hint} icon="image" accept={rule.extensions.map(ext => `.${ext}`).join(',')} busy={uploader.busy} onFiles={uploader.upload} />
     <UploadErrors errors={uploader.errors} onClose={uploader.clearErrors} />
 
@@ -158,6 +159,7 @@ export function DocumentsSection({ customerId }: { customerId: string }) {
   const rule = attachmentRules.documento;
 
   return <div className="stack">
+    {import.meta.env.PROD && <p className="muted small">Los archivos se guardan solo en este navegador hasta habilitar el almacenamiento R2.</p>}
     <DropZone title="Arrastra documentos aquí" hint={rule.hint} icon="upload" accept={rule.extensions.map(ext => `.${ext}`).join(',')} busy={uploader.busy} onFiles={uploader.upload} />
     <UploadErrors errors={uploader.errors} onClose={uploader.clearErrors} />
 

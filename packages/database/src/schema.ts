@@ -51,3 +51,17 @@ export const agents = sqliteTable('agents', {
   revokedAt: integer('revoked_at', { mode: 'timestamp' }), lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }),
   createdAt: createdAt(),
 }, (table) => [uniqueIndex('agents_tenant_id_id_unique').on(table.tenantId, table.id)]);
+
+export const setupTokens = sqliteTable('setup_tokens', {
+  id: id(), tokenHash: text('token_hash').notNull().unique(), expiresAt: integer('expires_at').notNull(),
+  usedAt: integer('used_at'), createdAt: integer('created_at').notNull(),
+});
+
+export const loginAttempts = sqliteTable('login_attempts', {
+  email: text('email').primaryKey(), attempts: integer('attempts').notNull().default(0), lockedUntil: integer('locked_until'),
+});
+
+export const tenantAppData = sqliteTable('tenant_app_data', {
+  tenantId: text('tenant_id').primaryKey().references(() => tenants.id, { onDelete: 'cascade' }),
+  payload: text('payload').notNull(), updatedAt: integer('updated_at').notNull(),
+});

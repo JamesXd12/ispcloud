@@ -4,6 +4,8 @@ import type { AuditEntry, AuthUser, UserInput } from '@/types';
 /** Sesión: la cookie la pone y la quita el backend (HttpOnly); el frontend nunca ve el token. */
 export const authApi = {
   setup: () => apiRequest<{ setupRequired: boolean }>('/api/auth/setup'),
+  setupAdmin: (input: { setupToken: string; name: string; companyName: string; email: string; password: string }) =>
+    apiRequest<{ created: boolean }>('/api/auth/setup', { method: 'POST', body: input }),
   me: () => apiRequest<AuthUser>('/api/auth/me'),
   login: (email: string, password: string) => apiRequest<AuthUser>('/api/auth/login', { method: 'POST', body: { email, password } }),
   logout: () => apiRequest<void>('/api/auth/logout', { method: 'POST' }),

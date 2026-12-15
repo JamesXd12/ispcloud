@@ -18,13 +18,14 @@ import TasksPage from '@/modules/admin/tasks/TasksPage';
 import CollectionsPage from '@/modules/admin/billing/CollectionsPage';
 import PlansPage from '@/modules/admin/plans/PlansPage';
 import FinancePage from '@/modules/admin/finance/FinancePage';
+import { CloudDataGate } from '@/modules/auth/CloudDataGate';
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
+      <Route path="/admin" element={<RequireAuth><CloudDataGate><AdminLayout /></CloudDataGate></RequireAuth>}>
         {/* Monitoreo */}
         <Route index element={<NetworkStatusPage />} />
         <Route path="dispositivos" element={<DevicesPage />} />

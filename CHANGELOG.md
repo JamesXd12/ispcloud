@@ -1,5 +1,11 @@
 # Changelog
 
+## Acceso cloud inicial
+- Autenticación para la primera empresa con código de configuración de un solo uso, contraseña con PBKDF2, sesiones `HttpOnly` y protección contra intentos repetidos.
+- Datos del panel guardados en D1 dentro del tenant asociado a la sesión; la API no acepta un `tenant_id` del navegador.
+- Habilitado el alta de planes y clientes sin datos de demo en producción.
+- El Worker mantiene privados los módulos que todavía no están conectados (agente de monitoreo, gestión de usuarios y archivos en R2).
+
 ## Configuración inicial de Cloudflare
 - Enlazado el Worker existente `ispcloud` con una base D1 gratuita del mismo nombre.
 - Corregida la configuración de Wrangler para usar el Worker real y quitar IDs marcadores de D1/R2 y un entorno `production` incompleto.

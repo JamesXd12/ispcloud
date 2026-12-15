@@ -11,7 +11,7 @@ import type { Customer, CustomerStatus, Payment, PaymentMethod, Service, Service
 export function FormDialog({ title, subtitle, onClose, children }: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode }) {
   return <Modal title={title} subtitle={subtitle} onClose={onClose}>
     {children}
-    <p className="demo-notice">Demo: los cambios se guardan solo en este navegador.</p>
+    <p className="demo-notice">{import.meta.env.PROD ? 'Los cambios se guardan en la nube de tu empresa.' : 'Modo local: los cambios se guardan solo en este navegador.'}</p>
   </Modal>;
 }
 
@@ -64,7 +64,7 @@ export function CustomerForm({ customer, onClose, onSaved }: { customer?: Custom
       </div>
       <label>Dirección<input value={address} onChange={event => setAddress(event.target.value)} placeholder="Calle, barrio, referencia" /></label>
       <div className="form-grid">
-        <label>Plan<select required value={planId} onChange={event => setPlanId(event.target.value)}>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {money(plan.price)}</option>)}</select></label>
+        <label>Plan<select value={planId} onChange={event => setPlanId(event.target.value)}><option value="">Sin plan</option>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · {money(plan.price)}</option>)}</select></label>
         <label>Estado<select value={status} onChange={event => setStatus(event.target.value as CustomerStatus)}><option value="pendiente">Pendiente de instalación</option><option value="activo">Activo</option><option value="suspendido">Suspendido</option></select></label>
       </div>
       <div className="form-grid">

@@ -21,14 +21,14 @@ La aplicación local existente se conserva. `npm run dev` no requiere API ni bas
 | Fase | Contenido | Estado |
 |---|---|---|
 | C1 | Monorepo npm y traslado del frontend sin rediseño | Hecha |
-| C2 | Worker Hono, endpoint `/api/health`, assets SPA, base D1 y despliegue con Workers Builds | D1 creada; build configurado; falta publicar código actualizado |
+| C2 | Worker Hono, endpoint `/api/health`, assets SPA, base D1 y despliegue con Workers Builds | Hecha |
 | C3 | Esquema inicial con tenant, usuarios, membresías, sesiones, sedes, equipos y agentes | Hecha (migración D1 inicial generada; falta verificar aislamiento en servicios) |
-| C4 | Auth segura, autorización y consultas con alcance tenant derivado de sesión | Pendiente |
-| C5 | CRUD cloud gradual y migración de módulos administrativos | Pendiente |
+| C4 | Sesiones seguras, creación del primer administrador y aislamiento de datos por tenant | Inicial; falta gestión de usuarios y recuperación de cuenta |
+| C5 | Persistencia D1 de clientes, planes, conexiones, pagos, tareas y finanzas | Inicial, como documento de datos por tenant; falta normalizar tablas y añadir CRUD de facturas |
 | C6 | Agente Python con conexión HTTPS saliente desde la LAN | Pendiente |
 | C7 | Archivos privados en R2 y notificaciones Meta seguras | Pendiente |
 
-Cloudflare tiene el Worker `ispcloud` y una base D1 `ispcloud`. Workers Builds instala dependencias desde la raíz del monorepo, verifica frontend y API, y aplica migraciones antes de desplegar usando `apps/api/wrangler.jsonc`. El acceso `workers.dev` y las previews están desactivados hasta implementar autenticación SaaS. R2 requiere habilitar una suscripción en el panel y se incorporará cuando exista el módulo de archivos.
+Cloudflare tiene el Worker `ispcloud` y una base D1 `ispcloud`. Workers Builds instala dependencias desde la raíz del monorepo, verifica frontend y API, y aplica migraciones antes de desplegar usando `apps/api/wrangler.jsonc`. La publicación usa autenticación y el código de configuración permite crear solo la primera cuenta. Archivos permanecen en IndexedDB local; R2 requiere habilitar una suscripción en el panel. El agente Python y los endpoints de monitoreo real siguen pendientes.
 
 ## Estructura objetivo
 ```

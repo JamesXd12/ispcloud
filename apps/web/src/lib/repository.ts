@@ -6,6 +6,8 @@
 import * as seed from '@/data/mock';
 import { fileStorage } from '@/lib/fileStorage';
 import { nowIsoMinutes } from '@/lib/format';
+import { apiRequest } from '@/api/client';
+import { notify } from '@/components/Toast';
 import type { ActivityType, CashClosure, Customer, CustomerActivity, CustomerAttachment, CustomerNote, CutEvent, FinancialExpense, Invoice, NetworkDevice, Payment, Plan, Service, Task } from '@/types';
 
 export interface AppData {
@@ -31,6 +33,11 @@ export const CURRENT_USER_NAME = 'Administrador';
 /** Cambia la versión cuando el modelo de datos cambie para descartar datos viejos del navegador. */
 const STORAGE_KEY = 'isp-cloud-demo-v3';
 const listeners = new Set<() => void>();
+const CLOUD_MODE = import.meta.env.PROD;
+const emptyData = (): AppData => ({
+  customers: [], services: [], invoices: [], payments: [], plans: [], tasks: [], cutEvents: [], networkDevices: [],
+  expenses: [], cashClosures: [], customerNotes: [], attachments: [], customerActivity: [],
+});
 const copyInitialData = (): AppData => ({
   customers: [...seed.customers], services: [...seed.services], invoices: [...seed.invoices],
   payments: [...seed.payments], plans: [...seed.plans], tasks: [...seed.tasks],
@@ -59,7 +66,8 @@ function loadData(): AppData {
   }
 }
 
-let data = loadData();
+let data = CLOUD_MODE ? emptyData() : loadData();
+let cloudWriteQueue = Promise.resolve();
 
 export const getAppData = (): AppData => data;
 export const subscribeToAppData = (listener: () => void): (() => void) => {
@@ -67,9 +75,20 @@ export const subscribeToAppData = (listener: () => void): (() => void) => {
   return () => listeners.delete(listener);
 };
 
+/** Reemplaza el estado inicial de nube con los datos del tenant autenticado. */
+export function hydrateCloudData(next: AppData) {
+  data = next;
+  listeners.forEach(listener => listener());
+}
+
 function commit(next: AppData) {
   data = next;
-  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* La sesión sigue funcionando aunque el navegador no permita guardar. */ }
+  if (CLOUD_MODE) {
+    cloudWriteQueue = cloudWriteQueue.then(() => apiRequest<void>('/api/app-data', { method: 'PUT', body: next }))
+      .catch(() => { notify('No se pudo guardar en la nube. Revisa tu conexión y vuelve a intentar.', 'bad'); });
+  } else {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* La sesión sigue funcionando aunque el navegador no permita guardar. */ }
+  }
   listeners.forEach(listener => listener());
 }
 
@@ -118,6 +137,7 @@ export function deleteAttachmentRecord(attachment: CustomerAttachment) {
   commit(withActivity({ ...data, attachments: data.attachments.filter(item => item.id !== attachment.id) }, attachment.customerId, attachment.kind, `${label}: ${attachment.name}`));
 }
 export const saveService = (service: Service) => commit({ ...data, services: upsert(data.services, service) });
+export const savePlan = (plan: Plan) => commit({ ...data, plans: upsert(data.plans, plan) });
 export const saveTask = (task: Task) => commit({ ...data, tasks: upsert(data.tasks, task) });
 export const deleteTask = (taskId: string) => commit({ ...data, tasks: data.tasks.filter(task => task.id !== taskId) });
 export const saveExpense = (expense: FinancialExpense) => commit({ ...data, expenses: upsert(data.expenses, expense) });

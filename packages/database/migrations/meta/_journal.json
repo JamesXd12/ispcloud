@@ -15,6 +15,13 @@
       "when": 1797347744316,
       "tag": "0001_same_marrow",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797358000000,
+      "tag": "0002_cloud_accounts",
+      "breakpoints": true
     }
   ]
 }
