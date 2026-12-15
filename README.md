@@ -37,7 +37,7 @@ La cuenta Cloudflare tiene una base D1 llamada `ispcloud`, enlazada al Worker `i
 
 En la nube el primer acceso se crea con el código de configuración de un solo uso, nombre, empresa, correo y contraseña. El panel usa una sesión segura y guarda los datos estructurados del tenant en D1. El modo local `npm run dev` continúa usando datos de este navegador. Los archivos adjuntos permanecen en IndexedDB del navegador hasta configurar R2; el monitoreo de red requiere el agente Python, todavía pendiente. La administración de usuarios adicionales también está pendiente.
 
-La aplicación cloud se publica en el dominio `workers.dev` después de desplegar la autenticación. No compartas el código de configuración; solo sirve para crear el primer administrador y caduca.
+La aplicación cloud está en [ispcloud.jamespaulgusmandelgado.workers.dev](https://ispcloud.jamespaulgusmandelgado.workers.dev). El código inicial solo crea el primer administrador, se puede usar una vez y caduca en siete días; guárdalo de forma privada.
 
 ## Documentación
 
