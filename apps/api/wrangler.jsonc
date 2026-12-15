@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "isp-cloud-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "../web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "isp-cloud-dev", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/database/migrations" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "isp-cloud-files-dev" }],
+  "env": {
+    "production": {
+      "name": "isp-cloud-api-production",
+      "d1_databases": [{ "binding": "DB", "database_name": "isp-cloud-production", "database_id": "REPLACE_WITH_PRODUCTION_D1_ID", "migrations_dir": "../../packages/database/migrations" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "REPLACE_WITH_PRODUCTION_R2_BUCKET" }]
+    }
+  }
+}

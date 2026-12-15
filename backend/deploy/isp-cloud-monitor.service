@@ -1,0 +1,18 @@
+# Ejemplo de servicio systemd para el motor de monitoreo de ISP Cloud.
+# Ajusta rutas y usuario; las variables ISP_* pueden ir en /opt/isp-cloud/backend/.env.
+# sudo cp isp-cloud-monitor.service /etc/systemd/system/ && sudo systemctl enable --now isp-cloud-monitor
+[Unit]
+Description=ISP Cloud - motor de monitoreo
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ispcloud
+WorkingDirectory=/opt/isp-cloud/backend
+ExecStart=/opt/isp-cloud/backend/.venv/bin/python -m app.workers.monitor
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

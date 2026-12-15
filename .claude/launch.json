@@ -1,0 +1,22 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "isp-cloud",
+      "runtimeExecutable": "C:\\Users\\USUARIO\\AppData\\Roaming\\fnm\\node-versions\\v26.13.1\\installation\\node.exe",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js", "--config", "apps/web/vite.config.ts", "--root", "apps/web", "--port", "5173", "--strictPort"],
+      "port": 5173
+    },
+    {
+      "name": "isp-cloud-worker-local",
+      "runtimeExecutable": "C:\\Users\\USUARIO\\AppData\\Roaming\\fnm\\node-versions\\v26.13.1\\installation\\node.exe",
+      "runtimeArgs": ["node_modules/wrangler/bin/wrangler.js", "dev", "--config", "apps/api/wrangler.jsonc", "--local", "--port", "8787"],
+      "port": 8787
+    },
+    {
+      "name": "isp-cloud-api",
+      "runtimeExecutable": "backend\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "127.0.0.1", "--port", "8000"],
+      "port": 8000    }
+  ]
+}

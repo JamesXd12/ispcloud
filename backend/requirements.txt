@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+sqlalchemy>=2.0.36
+alembic>=1.14
+pydantic-settings>=2.6
+httpx>=0.28
+cryptography>=44
+tzdata>=2025.1
+# PostgreSQL en producción: agregar psycopg[binary]>=3.2 y definir ISP_DATABASE_URL.

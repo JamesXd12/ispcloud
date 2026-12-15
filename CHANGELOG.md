@@ -1,0 +1,157 @@
+# Changelog
+
+## Modo local sin backend
+- `npm run dev` abre el panel sin exigir login, FastAPI ni base de datos; el modo backend se activa con `VITE_USE_BACKEND=true` en `.env.local`.
+- Inventario de dispositivos funcional con persistencia en el navegador; los datos de monitoreo quedan vacíos y se identifican como no disponibles en modo local.
+- WhatsApp y gestión de usuarios no muestran formularios que impliquen guardar secretos o cuentas inexistentes en local.
+- README y documentación de dispositivos, monitoreo y notificaciones actualizados con el arranque simple y los requisitos opcionales del backend.
+
+## Autenticación, roles y actividad
+- **Inicio de sesión** en `/login`, con correo y contraseña. La sesión vive en el servidor y viaja en una cookie HttpOnly: el token nunca llega a JavaScript y la base guarda solo su hash. Vence tras 12 h sin uso o a los 7 días, y se renueva mientras se usa.
+- **Todo el panel y la API exigen sesión**, salvo la salud, el inicio de sesión y el webhook de Meta. Si la sesión vence, el panel vuelve al inicio de sesión y luego regresa a la página en que estabas. Si el servidor no responde, muestra Reintentar.
+- **Roles** aplicados por el backend (403):
+  - Lectura solo ve.
+  - Operador gestiona dispositivos y reintenta avisos.
+  - Administrador además configura WhatsApp, destinatarios, plantillas y usuarios.
+  
+  La interfaz oculta lo que el rol no permite.
+- **Configuración** (`/admin/configuracion`):
+  - Mi cuenta, con cambio de contraseña.
+  - Usuarios: alta, edición, desactivación y asignar contraseña. Nadie puede quitarse su rol de administrador ni desactivarse, y siempre queda un administrador.
+  - Actividad: quién hizo qué, cuándo y desde qué IP, con filtros. De los secretos solo se anota que cambiaron.
+- **Seguridad:**
+  - Contraseñas con scrypt, de 10 caracteres como mínimo.
+  - Bloqueo de 15 min tras 5 intentos fallidos.
+  - El mensaje de error no revela si el correo existe.
+  - Se rechazan las escrituras desde otro origen (CSRF).
+  - Cambiar la contraseña, o que un administrador la asigne o desactive al usuario, cierra sus otras sesiones.
+- **Consola:** `python -m app.cli create-admin` crea el primer administrador y `set-password` recupera el acceso. No hay contraseñas por defecto.
+- Nuevas variables: `ISP_COOKIE_SECURE`, `ISP_SESSION_IDLE_HOURS`, `ISP_SESSION_MAX_DAYS`, `ISP_LOGIN_MAX_ATTEMPTS` y `ISP_LOGIN_LOCK_MINUTES`. Migración `0004_auth`, que crea las tablas `users`, `user_sessions` y `audit_log`.
+- **Pruebas:** 63 en el backend (12 nuevas en `test_auth.py`) y 25 en el frontend.
+- **Corregido:** el estilo `.form-hint`, usado en Notificaciones, no estaba definido.
+- Nuevo documento: `docs/modules/auth.md`.
+
+## Pruebas y correcciones (fase 7)
+- **Backend:** 51 pruebas (antes 37), cobertura ~95 %. Nuevas: historial de eventos (filtros, paginación, eventos que sobreviven a la baja del equipo), procesos `monitor` y `notifier` en modo `--once`, credenciales ilegibles tras cambiar `ISP_SECRET_KEY`, validación de plantillas y destinatarios, historial y reintentos, límite de reintentos, formato de variables y teléfonos. `pytest-cov` en `requirements-dev.txt`.
+- **Frontend:** Vitest (`npm test`) con 22 pruebas de la lógica: validación de celular/cédula/RUC/IP, formatos, saldo y regla de corte, libro de movimientos y cliente HTTP.
+- Corregido: si cambia `ISP_SECRET_KEY`, el notificador ahora registra una **Falla de integración** en lugar de fallar en silencio.
+- Corregido: en pantallas angostas el mensaje de tabla vacía quedaba cortado dentro del área con desplazamiento horizontal.
+- Corregido: Vite recargaba el panel cuando cambiaban archivos del backend (`backend/.venv`); ahora los ignora.
+- Activadas las opciones de React Router v7 (`v7_startTransition`, `v7_relativeSplatPath`): sin advertencias en la consola.
+- La landing y sus metadatos describen el producto actual (monitoreo, avisos por WhatsApp, administración) en vez de solo facturación.
+- Nueva guía `docs/conventions/testing.md`.
+## Notificaciones por WhatsApp (fase 6)
+- Nueva página **Notificaciones** (`/admin/notificaciones`, grupo Monitoreo) con pestañas WhatsApp, Destinatarios, Plantillas e Historial, y resumen de estado (conexión, envío, notificador, enviados/fallidos 24 h).
+- Configuración de **WhatsApp Cloud API** (Phone Number ID, WABA ID, App ID, token, App Secret, verify token). Los secretos se guardan **cifrados** en el backend (`ISP_SECRET_KEY`) y solo se muestran enmascarados.
+- **Probar conexión** y **mensaje de prueba** reales contra Meta, con los errores de Meta explicados en español.
+- Destinatarios con celular normalizado (`099…` → `593…`) y tipos de evento suscritos; plantilla aprobada por tipo de evento con variables (`nombre_equipo`, `ip`, `fecha_hora`, `latencia`…), filtro por tipo de equipo y vista previa del cuerpo.
+- Nuevo proceso **notificador** (`python -m app.workers.notifier`): antirrepetición por evento y destinatario, tiempo de espera entre avisos repetidos, omisión de eventos viejos y de equipos en mantenimiento, reintentos a 1/5/15 min, historial con estado y reintento manual.
+- Webhook de Meta (`/api/notifications/whatsapp/webhook`) con verificación y firma `X-Hub-Signature-256`: actualiza entregado / leído / fallido.
+- Nuevo evento **Falla de integración** cuando Meta rechaza las credenciales; aparece en Eventos → Sistema.
+- Tablas nuevas (migración `0003_notifications`), 14 pruebas con pytest y servicio systemd de ejemplo `backend/deploy/isp-cloud-notifier.service`.
+- No incluido: evento de disponibilidad reducida, mensajes de texto libre y otros canales.
+## Motor de monitoreo (fase 5)
+- **Monitoreo ICMP real** como proceso independiente (`python -m app.workers.monitor`): ping a los equipos con monitoreo activado, latencia, pérdida, disponibilidad, caídas (3 fallos seguidos), recuperaciones (2 éxitos), degradación por latencia ≥ 150 ms o pérdida ≥ 20 %, incidentes con duración y latido del proceso. Umbrales configurables con variables `ISP_*`.
+- Tablas nuevas (migración `0002_monitoring`): `probe_results`, `device_states`, `incidents`, `events`, `monitor_heartbeat`. Registrar un dispositivo genera el evento "Nuevo dispositivo".
+- API: `/api/monitoring/status`, `/overview`, `/states`, `/devices/{id}` y `/api/events`.
+- **Estado de la red** muestra datos medidos: resumen, "Necesita atención", eventos recientes y aviso con el comando de arranque si el motor está detenido.
+- Ficha del dispositivo con estado, métricas, gráfico de latencia (24 h / 7 días, con franjas sin respuesta, umbral, tooltip y tabla de datos), historial de desconexiones y eventos.
+- Nueva página **Eventos** (`/admin/eventos`) con filtros y paginación.
+- La tabla de dispositivos muestra el estado medido y la latencia; la barra lateral indica si el motor está en marcha, detenido o sin iniciar.
+- Las vistas en vivo se refrescan cada 15 s (no se usa WebSocket: el motor mide cada 30 s).
+- Ejemplo de servicio systemd en `backend/deploy/`.
+## Backend y dispositivos (fase 4)
+- Nuevo backend en `backend/` (Python, FastAPI, SQLAlchemy, Alembic): SQLite en desarrollo, preparado para PostgreSQL, `tenant_id` en la tabla, `/api/health` y documentación interactiva en `/docs`.
+- API de dispositivos `/api/devices` (listar con filtros, crear, ver, editar, eliminar). Validación: IP válida y única, MAC normalizada, coordenadas juntas, dependencia sin ciclos. Errores por campo. 9 pruebas con pytest sobre las migraciones reales.
+- Nuevo módulo **Dispositivos** (`/admin/dispositivos`): listado con búsqueda y filtro por tipo, ficha individual con mapa y equipos dependientes, formulario de alta/edición con selección en mapa, eliminación con confirmación.
+- **Estado de la red** muestra el inventario real (por tipo, listos para monitorear, sin IP, excluidos) y sigue sin mostrar mediciones inventadas.
+- Si el backend está apagado, las pantallas lo indican ("El servidor de ISP Cloud no responde") con opción de reintentar; el proxy de Vite responde 503 en ese caso.
+- "Red y equipos" pasa a **Conexiones de clientes** (`/admin/conexiones`, grupo Administración ISP) sin las tarjetas de equipos de ejemplo; `/admin/red` redirige allí.
+- Nuevo cliente HTTP en `src/api/`, tipos `Device`/`DeviceInput`, etiquetas `deviceKind`/`deviceStatus` e icono `server`.
+- Configuración de arranque del backend en `.claude/launch.json` y `.gitignore` para el entorno de Python y la base local.
+
+## Reorientación a monitoreo (fase 3)
+- El inicio del panel (`/admin`) es ahora **Estado de la red**: indica que el servicio de monitoreo aún no está conectado, no muestra cifras inventadas y lista los equipos registrados como "Sin monitorear".
+- Sidebar reorganizada en dos grupos: **Monitoreo** (Estado de la red, Equipos de red) y **Administración ISP** (Resumen operativo, Clientes, Cortes, Tareas, Facturas y pagos, Finanzas, Planes). "Red y equipos" pasa a llamarse "Equipos de red".
+- El antiguo inicio se conserva como **Resumen operativo** en `/admin/operacion`.
+- Los módulos administrativos se movieron a `src/modules/admin/` sin cambiar sus rutas.
+- Se eliminó `integrations/simulatedGateway.ts`, que inventaba en línea/fuera de línea, potencia RX y uptime. Lo reemplaza `disconnectedGateway.ts`: sin estados en vivo y con suspensiones/reconexiones que solo se registran, avisando que deben aplicarse en el MikroTik/OLT. `ActionResult` incorpora `applied`.
+- La ficha de conexión muestra "Estado en vivo no disponible" y la sidebar "Monitoreo: sin conectar".
+- Corregido: Finanzas usaba `Link` sin importarlo, lo que impedía compilar.
+- Nueva documentación: `docs/architecture/roadmap.md` y `docs/modules/monitoring.md`; `docs/modules/dashboard.md` pasa a `overview.md`.
+
+## Simplificación de navegación y resúmenes
+- Inicio conserva los indicadores generales de clientes y deja deuda y cortes para sus flujos de gestión.
+- Cortes muestra los conteos en sus pestañas y elimina la franja que repetía esos mismos datos.
+- Clientes prioriza filtros frecuentes; situación de instalación/corte y filtros técnicos quedan en “Más filtros”.
+- Finanzas se enfoca en ingresos cobrados, gastos y caja; Facturas y pagos mantiene la gestión de facturas y cobros.
+- Se aclara que Cortes gestiona suspensiones/reconexiones y Tareas asigna el trabajo del equipo.
+- Red y equipos informa el modo simulado sin mostrar una lista de integraciones futuras dentro de la pantalla.
+
+## Expediente digital del cliente
+- La ficha del cliente se organiza en pestañas: Resumen, Información adicional, Fotografías, Documentos, Ubicación, Facturas y pagos, Tareas e Historial. La pestaña queda en la URL (`?seccion=`). La pestaña "Conexión y equipos" se integró en Resumen.
+- Información adicional: notas por tipo (general, administrativa, técnica, instalación, interna) con fecha, autor, edición y eliminación.
+- Fotografías: carga por arrastrar y soltar, galería, visor a pantalla completa, descripciones, descarga y eliminación con confirmación.
+- Documentos: carga de PDF, Office, TXT, ZIP, RAR y otros formatos con validación de tipo y tamaño, iconos por formato, descripción, descarga y eliminación.
+- Ubicación: dirección, sector, referencia y coordenadas con mapa interactivo (OpenStreetMap), ubicación actual, enlace a Google Maps y clientes cercanos.
+- Historial unificado del cliente: cambios del expediente, cortes, pagos y tareas completadas.
+- Archivos guardados en IndexedDB (`lib/fileStorage.ts`), preparados para cambiar a un almacenamiento en servidor. Nuevo diálogo de confirmación reutilizable (`ConfirmDialog`) y zona de carga (`DropZone`).
+- Editar los datos del cliente ya no borra campos que el formulario no muestra (sector, referencia, coordenadas).
+
+## Finanzas simplificadas
+- Tres vistas en lugar de cuatro: Resumen, Movimientos y Caja del día. Ingresos y Egresos se unieron en una sola lista de movimientos.
+- Resumen con tres cifras (Entró, Salió, Te quedó) y variación contra el mes anterior; se quitaron facturado/por cobrar/vencido repetidos de Cobros (queda una línea con enlace).
+- Nuevo registro de "otros ingresos" (instalaciones, venta de equipos) junto a los gastos, con un solo formulario.
+- Totales por forma de pago (entró/salió/neto), exportación CSV de movimientos y acción "repetir hoy" para gastos fijos.
+- Cierre de caja con un solo dato (efectivo contado), resultado "sobran/faltan" y fondo inicial heredado; incluye otros ingresos en efectivo.
+- Montos negativos se muestran como `−$2.00`.
+
+## Finanzas
+- Nuevo apartado `/admin/finanzas` con resumen de ingresos cobrados, egresos, flujo neto, facturación y saldos pendientes.
+- Comparativo visual de seis meses y egresos agrupados por categoría.
+- Registro, edición, búsqueda y eliminación de egresos; los ingresos se vinculan con pagos y facturas existentes.
+- Caja diaria con movimientos por método, arqueo de efectivo y cierre con diferencia calculada e historial.
+- Se añadió persistencia local de egresos y cierres, migrando los datos del navegador desde el esquema v2.
+
+## Filtros avanzados de clientes
+- Añadidos filtros combinables por IP, router/OLT, modelo de router, tipo de conexión, zona, plan, etiqueta y equipo sin asignar.
+- Añadida búsqueda específica por ONU, serial, MAC, PPPoE y puerto; los filtros se conservan en la URL y se pueden limpiar juntos.
+- Añadido filtro rápido para facturas vencidas, separado de deuda pendiente y candidatos a corte.
+- Al filtrar por conexión, la tabla enseña la conexión que coincide con los criterios.
+
+## 0.2.0 - Rediseño como sistema de gestión ISP
+- Nuevo sistema visual: variables de diseño, modo oscuro, sidebar agrupado (Operación / Administración) con contadores, barra superior, iconos SVG propios, animaciones suaves, toasts y diseño adaptable con menú móvil.
+- Dashboard: aviso del día, franja de indicadores (total, activos, suspendidos, pendientes de corte, con pagos pendientes), agenda de hoy, pendientes de corte y actividad reciente.
+- Clientes: código de cliente, filtros por estado/por cortar/con deuda, búsqueda sin tildes, panel lateral con plan, contacto, conexión y estado en vivo simulado (RX, uptime). Ficha reorganizada en 5 pestañas; se quitaron las pestañas vacías de soporte, notas y documentos.
+- Nuevo módulo `/admin/cortes`: por cortar, pago pendiente, suspendidos e historial; suspensión y reconexión con motivo, nota y tarea de campo opcional.
+- Tareas: tipos instalación, mantenimiento, soporte, corte, reconexión y otra; vista lista agrupada por día o tablero; estado "en proceso".
+- `/admin/cobros` une facturación y pagos; `/admin/red` reemplaza a servicios con equipos de red e integraciones previstas. Las rutas antiguas redirigen.
+- Capa `src/integrations` (contratos `NetworkGateway`, `RouterAdapter`, `OltAdapter`, gateway simulado) y modelo de datos ampliado (`CutEvent`, `NetworkDevice`, PPPoE, puerto PON).
+- Estado `cortado` reemplazado por `pendiente` (de instalación); "por cortar" se deriva. Datos demo ampliados a 22 clientes con fechas relativas a hoy; clave de almacenamiento `isp-cloud-demo-v2`.
+- Planes lee del repositorio (antes leía el mock directamente).
+
+## Agenda y pendientes
+- Nuevo módulo `/admin/tareas` con tablero de tarjetas por estado, búsqueda, filtros por tipo y estado, prioridad, responsable, fecha y hora.
+- Las tareas pueden quedar generales o asociarse a un cliente; aparecen también en la ficha 360.
+- Alta, edición, iniciar, completar/reabrir y eliminación de tareas con persistencia local en el navegador.
+- Actualizados `AGENTS.md`, rutas y documentación de clientes.
+
+## Fase 1 - clientes y operación básica
+- Búsqueda global Ctrl+K por cliente, identificación, contacto, dirección, datos de conexión y número de factura; accesos a ficha, llamada y WhatsApp.
+- Ficha 360 del cliente con saldo, plan, contacto, servicios, facturación y pagos; estados vacíos para soporte, notas y documentos pendientes.
+- Formularios para crear/editar clientes y servicios, registrar/editar pagos, validación de teléfono ecuatoriano, cédula/RUC e IP.
+- Tabla compartida con orden por columnas y paginación; indicadores y facturación leen los cambios del repositorio demo.
+- Repositorio demo con persistencia local en navegador y documentación actualizada de sus límites.
+
+## 0.1.0 - 2026-12-08
+- Estructura inicial del proyecto (React, TypeScript, Vite).
+- Módulos de lectura con datos simulados: dashboard, clientes, planes, servicios, facturación, pagos.
+- Landing pública con SEO (título, descripción, Open Graph, JSON-LD), `robots.txt` y `sitemap.xml`.
+- Panel `/admin` con `noindex`.
+- Documentación para agentes de IA y desarrolladores.
+# Migración Cloudflare — fase inicial
+- El frontend existente se movió a `apps/web` y se conservó `npm run dev` como modo local sin API ni base de datos.
+- Se añadieron workspaces npm para web, API Hono, esquema Drizzle/D1 y tipos compartidos.
+- Se añadió `GET /api/health`, configuración Wrangler para assets SPA, bindings de D1/R2 y un esquema inicial con entidades tenant-scoped.
+- Se documentaron los límites de esta fase: sin auth SaaS, CRUD cloud, R2 activo, agente Python ni despliegue.
+

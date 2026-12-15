@@ -1,0 +1,15 @@
+node_modules/
+dist/
+backend/.venv/
+backend/.env
+backend/*.db
+__pycache__/
+.pytest_cache/
+backend/.secret_key
+backend/.coverage
+.env
+.env.local
+.env.*.local
+.wrangler/
+.dev.vars
+apps/web/dist/

@@ -1,0 +1,18 @@
+# Ejemplo de servicio systemd para el notificador de WhatsApp de ISP Cloud.
+# Ajusta rutas y usuario; ISP_SECRET_KEY y el resto de variables ISP_* van en /opt/isp-cloud/backend/.env.
+# sudo cp isp-cloud-notifier.service /etc/systemd/system/ && sudo systemctl enable --now isp-cloud-notifier
+[Unit]
+Description=ISP Cloud - notificador de WhatsApp
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ispcloud
+WorkingDirectory=/opt/isp-cloud/backend
+ExecStart=/opt/isp-cloud/backend/.venv/bin/python -m app.workers.notifier
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
