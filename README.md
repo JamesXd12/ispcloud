@@ -33,7 +33,7 @@ El backend FastAPI existente sigue disponible en `backend/README.md`. La API Clo
 - `packages/database`: esquema inicial Drizzle y migraciones D1.
 - `packages/shared-types`: contratos compartidos entre web y API.
 
-La cuenta Cloudflare tiene una base D1 llamada `ispcloud`, enlazada al Worker `ispcloud`. El Worker se publica desde Workers Builds conectado a `main`; `apps/api` es su raíz. Para compilar el monorepo, Workers Builds ejecuta `cd ../.. && npm run build`; para desplegar, `cd ../.. && npx wrangler deploy --config apps/api/wrangler.jsonc`. El acceso público `workers.dev` permanece desactivado.
+La cuenta Cloudflare tiene una base D1 llamada `ispcloud`, enlazada al Worker `ispcloud`. Workers Builds está conectado a `main` y usa la raíz del monorepo para instalar las dependencias compartidas; sus comandos apuntan explícitamente a `apps/api/wrangler.jsonc`. Compila con `npm run build` y aplica las migraciones D1 antes del despliegue. El acceso público `workers.dev` permanece desactivado.
 
 Esta integración solo confirma que el Worker y D1 responden: no hay autenticación SaaS ni CRUD de clientes, y el frontend sigue usando datos locales del navegador. No habilites rutas públicas para usuarios hasta implementar autenticación y autorización. R2 no está provisionado; Cloudflare requiere activar una suscripción para habilitarlo. El agente Python y la migración funcional de módulos siguen pendientes.
 

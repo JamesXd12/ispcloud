@@ -3,7 +3,7 @@
 ## Configuración inicial de Cloudflare
 - Enlazado el Worker existente `ispcloud` con una base D1 gratuita del mismo nombre.
 - Corregida la configuración de Wrangler para usar el Worker real y quitar IDs marcadores de D1/R2 y un entorno `production` incompleto.
-- Preparada la raíz de Workers Builds en `apps/api`, con compilación y despliegue desde la raíz del monorepo.
+- Preparada Workers Builds para instalar dependencias desde el monorepo y apuntar explícitamente al Worker en `apps/api`.
 - R2 y el acceso público quedan pendientes: R2 requiere activar la suscripción y la API todavía no implementa autenticación ni CRUD administrativo.
 
 ## Modo local sin backend
