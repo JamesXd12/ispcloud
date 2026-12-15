@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { foreignKey, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const id = () => text('id').primaryKey();
 const createdAt = () => integer('created_at', { mode: 'timestamp' }).notNull();
@@ -38,6 +38,11 @@ export const devices = sqliteTable('devices', {
   type: text('type').notNull(), createdAt: createdAt(),
 }, (table) => [
   uniqueIndex('devices_tenant_id_id_unique').on(table.tenantId, table.id),
+  foreignKey({
+    columns: [table.tenantId, table.siteId],
+    foreignColumns: [networkSites.tenantId, networkSites.id],
+    name: 'devices_tenant_site_fk',
+  }),
 ]);
 
 export const agents = sqliteTable('agents', {

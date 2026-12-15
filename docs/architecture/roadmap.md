@@ -22,7 +22,7 @@ La aplicación local existente se conserva. `npm run dev` no requiere API ni bas
 |---|---|---|
 | C1 | Monorepo npm y traslado del frontend sin rediseño | Hecha |
 | C2 | Worker Hono, endpoint `/api/health`, assets SPA y bindings locales D1/R2 | Scaffold local; sin despliegue |
-| C3 | Esquema inicial con tenant, usuarios, membresías, sesiones, sedes, equipos y agentes | Esquema inicial; migración y aislamiento aún por verificar |
+| C3 | Esquema inicial con tenant, usuarios, membresías, sesiones, sedes, equipos y agentes | Hecha (migración D1 inicial generada; falta verificar aislamiento en servicios) |
 | C4 | Auth segura, autorización y consultas con alcance tenant derivado de sesión | Pendiente |
 | C5 | CRUD cloud gradual y migración de módulos administrativos | Pendiente |
 | C6 | Agente Python con conexión HTTPS saliente desde la LAN | Pendiente |
