@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --config wrangler.jsonc --local",
-    "deploy": "wrangler deploy --config wrangler.jsonc --env production",
+    "db:migrate:remote": "wrangler d1 migrations apply ispcloud --remote --config wrangler.jsonc",
+    "deploy": "wrangler d1 migrations apply ispcloud --remote --config wrangler.jsonc && wrangler deploy --config wrangler.jsonc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -3,7 +3,6 @@ import type { HealthResponse } from '@isp-cloud/shared-types';
 
 export interface Env {
   DB: D1Database;
-  FILES: R2Bucket;
   ASSETS: Fetcher;
 }
 

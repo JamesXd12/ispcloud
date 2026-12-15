@@ -1,5 +1,11 @@
 # Changelog
 
+## Configuración inicial de Cloudflare
+- Enlazado el Worker existente `ispcloud` con una base D1 gratuita del mismo nombre.
+- Corregida la configuración de Wrangler para usar el Worker real y quitar IDs marcadores de D1/R2 y un entorno `production` incompleto.
+- Preparada la raíz de Workers Builds en `apps/api`, con compilación y despliegue desde la raíz del monorepo.
+- R2 y el acceso público quedan pendientes: R2 requiere activar la suscripción y la API todavía no implementa autenticación ni CRUD administrativo.
+
 ## Modo local sin backend
 - `npm run dev` abre el panel sin exigir login, FastAPI ni base de datos; el modo backend se activa con `VITE_USE_BACKEND=true` en `.env.local`.
 - Inventario de dispositivos funcional con persistencia en el navegador; los datos de monitoreo quedan vacíos y se identifican como no disponibles en modo local.

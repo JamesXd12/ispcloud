@@ -26,14 +26,16 @@ VITE_API_TARGET=http://127.0.0.1:8000
 
 El backend FastAPI existente sigue disponible en `backend/README.md`. La API Cloudflare en `apps/api` es un scaffold opcional: requiere levantar Wrangler por separado con `npm run dev:api`, y apuntar `VITE_API_TARGET=http://127.0.0.1:8787`. La primera ruta funcional es `/api/health`; todavía no migra clientes ni datos administrativos. El modo `npm run dev` por sí solo sigue siendo local y no requiere servicios.
 
-## Estructura cloud gradual
+## Cloudflare (fase inicial)
 
 - `apps/web`: frontend React existente.
-- `apps/api`: Worker con Hono, bindings locales de D1/R2 y assets estáticos.
+- `apps/api`: Worker Hono con assets estáticos y endpoint `/api/health`.
 - `packages/database`: esquema inicial Drizzle y migraciones D1.
 - `packages/shared-types`: contratos compartidos entre web y API.
 
-La configuración de producción usa identificadores marcadores. Reemplázalos solo al provisionar recursos Cloudflare. No hay despliegue ni credenciales configuradas. El agente Python, autenticación SaaS, R2 privado y migración funcional de módulos quedan para siguientes fases.
+La cuenta Cloudflare tiene una base D1 llamada `ispcloud`, enlazada al Worker `ispcloud`. El Worker se publica desde Workers Builds conectado a `main`; `apps/api` es su raíz. Para compilar el monorepo, Workers Builds ejecuta `cd ../.. && npm run build`; para desplegar, `cd ../.. && npx wrangler deploy --config apps/api/wrangler.jsonc`. El acceso público `workers.dev` permanece desactivado.
+
+Esta integración solo confirma que el Worker y D1 responden: no hay autenticación SaaS ni CRUD de clientes, y el frontend sigue usando datos locales del navegador. No habilites rutas públicas para usuarios hasta implementar autenticación y autorización. R2 no está provisionado; Cloudflare requiere activar una suscripción para habilitarlo. El agente Python y la migración funcional de módulos siguen pendientes.
 
 ## Documentación
 
