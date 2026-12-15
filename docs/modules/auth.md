@@ -11,7 +11,14 @@ En desarrollo, el acceso no pide usuario ni contraseña y no crea sesiones. El u
 Todo el panel `/admin` y toda la API (salvo `/api/health`, `/api/auth/setup`, `/api/auth/login` y el webhook de WhatsApp) exigen una sesión. Cada persona entra con su correo y su contraseña, y lo que puede hacer depende de su rol. Las acciones importantes quedan registradas con quién, cuándo y desde qué IP.
 
 ## Primer administrador
-No hay registro público ni contraseña por defecto. Con la base vacía, `/login` muestra el comando que hay que correr en el servidor (carpeta `backend/`):
+No hay registro público ni contraseña por defecto. En Cloudflare, `/login` permite crear la primera empresa con un código privado de un solo uso:
+1. Completa el nombre, empresa, correo y contraseña (mínimo 12 caracteres).
+2. El código se consume junto con la creación de la cuenta, dentro de una operación atómica de D1.
+3. Si hay un error al guardar, el código sigue disponible para reintentar. Si la cuenta se creó pero el inicio de sesión falla, la pantalla pasa al formulario normal de acceso.
+
+El código puede precargarse con el parámetro `?setup=<código>` en el enlace privado. Mantén ese enlace privado y no lo publiques.
+
+En el backend heredado opcional, con la base vacía, se puede correr el comando desde `backend/`:
 ```powershell
 .venv\Scripts\python -m app.cli create-admin --name "Ana Pérez" --email ana@tuisp.com
 ```

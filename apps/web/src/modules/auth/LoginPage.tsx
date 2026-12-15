@@ -19,7 +19,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
-  const [setupToken, setSetupToken] = useState('');
+  const [setupToken, setSetupToken] = useState(() => params.get('setup') ?? '');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -42,18 +42,26 @@ export default function LoginPage() {
 
   async function createFirstAdmin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending) return;
     if (!setupToken.trim() || !name.trim() || !companyName.trim() || !email.trim() || password.length < 12) {
       setError('Completa todos los campos. Usa una contraseña de al menos 12 caracteres.');
       return;
     }
     setError(''); setSending(true);
+    let accountCreated = false;
     try {
       await authApi.setupAdmin({ setupToken, name, companyName, email, password });
+      accountCreated = true;
       await login(email, password);
       navigate(next, { replace: true });
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'No se pudo crear la cuenta.');
-      setPassword('');
+      if (accountCreated) {
+        await reload();
+        setError('La empresa quedó creada. Inicia sesión con el correo y la contraseña que acabas de registrar.');
+        setPassword('');
+      } else {
+        setError(caught instanceof ApiError ? caught.message : 'No se pudo crear la cuenta. Puedes corregir los datos e intentarlo otra vez.');
+      }
     } finally {
       setSending(false);
     }
@@ -71,7 +79,7 @@ export default function LoginPage() {
           <h1>Configura tu empresa</h1>
           <p className="muted">Crea la cuenta administradora para empezar a usar ISP Cloud.</p>
           <form className="record-form" onSubmit={createFirstAdmin} noValidate>
-            <Field label="Código de configuración"><input value={setupToken} onChange={event => setSetupToken(event.target.value)} autoComplete="off" required /></Field>
+            <Field label="Código de configuración"><input value={setupToken} onChange={event => setSetupToken(event.target.value.trim())} autoComplete="off" autoCapitalize="none" spellCheck={false} required /></Field>
             <Field label="Tu nombre"><input value={name} onChange={event => setName(event.target.value)} autoComplete="name" required /></Field>
             <Field label="Nombre de tu empresa"><input value={companyName} onChange={event => setCompanyName(event.target.value)} autoComplete="organization" required /></Field>
             <Field label="Correo"><input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="username" required /></Field>

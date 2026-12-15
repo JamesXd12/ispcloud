@@ -1,5 +1,10 @@
 # Changelog
 
+## Flujo de alta cloud más recuperable
+- El código de configuración se reclama junto con la creación de la empresa y la cuenta en una operación atómica de D1; un error al guardar permite reintentar sin pedir otro código.
+- Se evita el doble envío del formulario, se conserva el resto de los datos cuando falla el alta y se muestra el formulario normal si la cuenta se creó pero el inicio de sesión automático falla.
+- El campo de código elimina espacios accidentales y acepta un enlace privado con `?setup=<código>` para precargarlo.
+
 ## Acceso cloud inicial
 - Autenticación para la primera empresa con código de configuración de un solo uso, contraseña con PBKDF2, sesiones `HttpOnly` y protección contra intentos repetidos.
 - Datos del panel guardados en D1 dentro del tenant asociado a la sesión; la API no acepta un `tenant_id` del navegador.

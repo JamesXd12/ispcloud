@@ -122,25 +122,39 @@ app.post('/api/auth/setup', async (context) => {
   }
   const now = Math.floor(Date.now() / 1000);
   const tokenHash = await sha256(setupToken);
-  const token = await context.env.DB.prepare('SELECT id FROM setup_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?').bind(tokenHash, now).first<{ id: string }>();
-  const count = await context.env.DB.prepare('SELECT COUNT(*) AS total FROM users').first<{ total: number }>();
-  if (!token || Number(count?.total ?? 0) !== 0) return jsonError(context, 401, 'El enlace de configuración ya se usó o venció.');
-
-  const claimed = await context.env.DB.prepare('UPDATE setup_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?').bind(now, token.id, now).run();
-  if (Number(claimed.meta.changes ?? 0) !== 1) return jsonError(context, 401, 'El enlace de configuración ya se usó o venció.');
-
   const userId = crypto.randomUUID();
   const tenantId = crypto.randomUUID();
+  const membershipId = crypto.randomUUID();
   const slug = `${companyName.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'isp'}-${crypto.randomUUID().slice(0, 8)}`;
   try {
-    await context.env.DB.batch([
-      context.env.DB.prepare('INSERT INTO tenants (id, name, slug, status, created_at) VALUES (?, ?, ?, ?, ?)').bind(tenantId, companyName, slug, 'active', now),
-      context.env.DB.prepare('INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)').bind(userId, email, name, await hashPassword(password), now),
-      context.env.DB.prepare('INSERT INTO memberships (id, tenant_id, user_id, role, created_at) VALUES (?, ?, ?, ?, ?)').bind(crypto.randomUUID(), tenantId, userId, 'owner', now),
-      context.env.DB.prepare('INSERT INTO tenant_app_data (tenant_id, payload, updated_at) VALUES (?, ?, ?)').bind(tenantId, JSON.stringify(emptyAppData), now),
+    // Hash before claiming the code, then create the account and consume the code
+    // in one atomic D1 batch. A failed write rolls the claim back, so the user can retry.
+    const passwordHash = await hashPassword(password);
+    const results = await context.env.DB.batch([
+      context.env.DB.prepare(`UPDATE setup_tokens SET used_at = ?
+        WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+          AND NOT EXISTS (SELECT 1 FROM users)`).bind(now, tokenHash, now),
+      context.env.DB.prepare(`INSERT INTO tenants (id, name, slug, status, created_at)
+        SELECT ?, ?, ?, 'active', ? WHERE EXISTS (
+          SELECT 1 FROM setup_tokens WHERE token_hash = ? AND used_at = ?
+        ) AND NOT EXISTS (SELECT 1 FROM users)`).bind(tenantId, companyName, slug, now, tokenHash, now),
+      context.env.DB.prepare(`INSERT INTO users (id, email, name, password_hash, created_at)
+        SELECT ?, ?, ?, ?, ? WHERE EXISTS (
+          SELECT 1 FROM setup_tokens WHERE token_hash = ? AND used_at = ?
+        ) AND EXISTS (SELECT 1 FROM tenants WHERE id = ?)
+          AND NOT EXISTS (SELECT 1 FROM users)`).bind(userId, email, name, passwordHash, now, tokenHash, now, tenantId),
+      context.env.DB.prepare(`INSERT INTO memberships (id, tenant_id, user_id, role, created_at)
+        SELECT ?, ?, ?, 'owner', ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
+          AND EXISTS (SELECT 1 FROM tenants WHERE id = ?)`).bind(membershipId, tenantId, userId, now, userId, tenantId),
+      context.env.DB.prepare(`INSERT INTO tenant_app_data (tenant_id, payload, updated_at)
+        SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM memberships WHERE tenant_id = ? AND user_id = ?)`)
+        .bind(tenantId, JSON.stringify(emptyAppData), now, tenantId, userId),
     ]);
+    if (Number(results[0]?.meta.changes ?? 0) !== 1) {
+      return jsonError(context, 401, 'El código ya se usó o venció. Solicita uno nuevo e inténtalo otra vez.');
+    }
   } catch {
-    return jsonError(context, 409, 'No se pudo crear la cuenta. Revisa el correo o genera un nuevo enlace de configuración.');
+    return jsonError(context, 409, 'No se pudo completar el registro. El código sigue disponible; revisa los datos e inténtalo otra vez.');
   }
   return context.json({ created: true });
 });
