@@ -3,7 +3,8 @@ import type { HealthResponse } from '@isp-cloud/shared-types';
 
 const SESSION_COOKIE = '__Host-isp_session';
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
-const PASSWORD_ITERATIONS = 120_000;
+// Máximo que admite PBKDF2 en Workers: por encima, deriveBits falla en producción (workerd local no lo aplica).
+const PASSWORD_ITERATIONS = 100_000;
 const APP_DATA_KEYS = ['customers', 'services', 'invoices', 'payments', 'plans', 'tasks', 'cutEvents', 'networkDevices', 'expenses', 'cashClosures', 'customerNotes', 'attachments', 'customerActivity'];
 
 export interface Env {
@@ -42,7 +43,7 @@ function equalBytes(left: Uint8Array, right: Uint8Array) {
 async function verifyPassword(password: string, stored: string | null) {
   const [scheme, iterationsText, saltText, hashText] = stored?.split('$') ?? [];
   const iterations = Number(iterationsText);
-  if (scheme !== 'pbkdf2-sha256' || !Number.isInteger(iterations) || iterations < 100_000 || iterations > 250_000 || !saltText || !hashText) {
+  if (scheme !== 'pbkdf2-sha256' || !Number.isInteger(iterations) || iterations !== PASSWORD_ITERATIONS || !saltText || !hashText) {
     await hashPassword(password);
     return false;
   }

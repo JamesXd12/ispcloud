@@ -1,5 +1,8 @@
 # Changelog
 
+## Cifrado de contraseñas compatible con Workers
+- Corregido: PBKDF2 usaba 120 000 iteraciones y Workers admite 100 000 como máximo, lo que impedía crear el primer administrador. Ahora usa 100 000, con una prueba que vigila el límite.
+
 ## Flujo de alta cloud más recuperable
 - El código de configuración se reclama junto con la creación de la empresa y la cuenta en una operación atómica de D1; un error al guardar permite reintentar sin pedir otro código.
 - Se evita el doble envío del formulario, se conserva el resto de los datos cuando falla el alta y se muestra el formulario normal si la cuenta se creó pero el inicio de sesión automático falla.
