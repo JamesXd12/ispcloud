@@ -8,6 +8,7 @@ import { Badge, InfoList, Panel } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatUtc } from '@/lib/format';
 import { role } from '@/lib/labels';
+import { PASSWORD_MIN } from '@/lib/runtime';
 
 export function AccountSection() {
   const { user } = useAuth();
@@ -58,7 +59,7 @@ function PasswordPanel() {
       <Field label="Contraseña actual" error={fields.currentPassword}>
         <input type="password" value={current} onChange={event => setCurrent(event.target.value)} autoComplete="current-password" />
       </Field>
-      <Field label="Nueva contraseña" error={fields.newPassword} hint="Mínimo 10 caracteres. Una frase de varias palabras es fácil de recordar y difícil de adivinar.">
+      <Field label="Nueva contraseña" error={fields.newPassword} hint={`Mínimo ${PASSWORD_MIN} caracteres. Una frase de varias palabras es fácil de recordar y difícil de adivinar.`}>
         <input type="password" value={next} onChange={event => setNext(event.target.value)} autoComplete="new-password" />
       </Field>
       <Field label="Repite la nueva contraseña" error={fields.repeat}>

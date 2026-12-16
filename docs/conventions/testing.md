@@ -30,13 +30,17 @@ Cada prueba crea una base SQLite nueva aplicando las **migraciones reales** (`te
 | `test_workers.py` | Procesos `--once`, error del motor registrado una sola vez |
 | `test_auth.py` | Acceso sin sesión, inicio y cierre de sesión, bloqueo por intentos, vencimiento de sesión, origen ajeno, permisos por rol, usuarios, contraseñas, registro de actividad sin secretos, comandos de consola |
 
-## Frontend (Vitest, 25 pruebas)
+## API de Cloudflare (Vitest, 11 pruebas)
+En `apps/api/test/`. `users.test.ts` ejecuta el Worker sobre SQLite en memoria (`sqliteD1.ts`, usa `node:sqlite`, Node 22.13 o posterior) con las migraciones reales.
+
+## Frontend (Vitest, 27 pruebas)
 Solo lógica pura, en Node, junto al archivo que prueban (`*.test.ts`):
 - `lib/validation.test.ts`: celular, cédula y RUC ecuatorianos (números sintéticos con dígito verificador válido), IP.
 - `lib/format.test.ts`: dinero, teléfonos, duraciones, "hace x", métricas sin dato ("—", nunca 0).
 - `lib/insights.test.ts`: saldo y regla "pendiente de corte".
 - `lib/finance.test.ts`: libro de movimientos y totales.
 - `api/client.test.ts`: errores por campo y detección de "servidor no disponible".
+- `lib/mergeChanges.test.ts`: combinación de cambios simultáneos de dos personas.
 - `lib/auth.test.ts`: destino seguro tras iniciar sesión y orden de los roles.
 
 ## Qué no tiene pruebas automáticas

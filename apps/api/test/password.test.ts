@@ -16,7 +16,7 @@ describe('cifrado de contraseñas', () => {
         return {
           run: async () => ({ meta: { changes: 1 } }),
           first: async () => sql.includes('users.password_hash')
-            ? { user_id: 'u1', name: 'Ana', email: 'ana@prueba.test', password_hash: passwordHash, created_at: 0, role: 'owner', tenant_id: 't1', tenant_status: 'active' }
+            ? { user_id: 'u1', name: 'Ana', email: 'ana@prueba.test', password_hash: passwordHash, created_at: 0, role: 'owner', active: 1, tenant_id: 't1', tenant_status: 'active' }
             : null,
         };
       },

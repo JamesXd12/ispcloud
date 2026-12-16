@@ -24,6 +24,15 @@ En el backend heredado opcional, con la base vacía, se puede correr el comando 
 ```
 El comando pide la contraseña sin mostrarla. Si alguien pierde el acceso y no queda otro administrador, `app.cli set-password --email …` asigna una nueva desde la consola y cierra sus sesiones.
 
+## Versión de Cloudflare
+El Worker (`apps/api/src/index.ts`) aplica las mismas reglas de usuarios que se describen abajo, con estas diferencias:
+- **Contraseñas:** PBKDF2, de 12 a 128 caracteres. La sesión dura 7 días fijos.
+- **Roles:** Lectura no guarda cambios (403). Operador registra y edita clientes, cobros, tareas y finanzas. Administrador además gestiona usuarios. Los botones de edición de los módulos administrativos no se ocultan para Lectura: el cambio se rechaza al guardar y se deshace en pantalla.
+- **Dueño:** la primera cuenta se guarda como `owner` y se muestra como Administrador, con los mismos permisos; otro administrador puede editarla.
+- **Usuarios:** `GET/POST /api/users`, `PUT /api/users/:id` y `POST /api/users/:id/password`, siempre limitados a la empresa de la sesión. Un correo solo puede pertenecer a una empresa.
+- **Cambios simultáneos:** `/api/app-data` lleva un número de versión. Si alguien guardó antes, la API responde 409 y el panel combina los cambios por registro (`src/lib/mergeChanges.ts`) y reintenta. Si dos personas editan el mismo registro, queda la última edición. Lo que guardan otros aparece al recargar o al guardar.
+- **Sin registro de actividad:** la sección Actividad solo existe con el backend opcional.
+
 ## Roles
 | Rol | Puede |
 |---|---|
@@ -88,5 +97,7 @@ De las credenciales solo anota qué secreto cambió, nunca su valor. Se filtra p
   - cambio y asignación de contraseña;
   - registro de actividad sin secretos;
   - comandos de consola.
+- `apps/api/test/users.test.ts` cubre la gestión de usuarios y las versiones de datos del Worker, sobre SQLite con las migraciones reales.
+- `src/lib/mergeChanges.test.ts` cubre la combinación de cambios simultáneos.
 - `src/lib/auth.test.ts` cubre la validación del destino tras iniciar sesión.
 

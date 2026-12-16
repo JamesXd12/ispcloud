@@ -136,8 +136,8 @@ export const taskPriority: Record<TaskPriority, { label: string; tone: Tone }> =
 };
 
 export const role: Record<Role, { label: string; tone: Tone; description: string }> = {
-  admin: { label: 'Administrador', tone: 'info', description: 'Todo, incluidos usuarios, WhatsApp, destinatarios y plantillas.' },
-  operador: { label: 'Operador', tone: 'ok', description: 'Ve todo, gestiona dispositivos y reintenta avisos.' },
+  admin: { label: 'Administrador', tone: 'info', description: import.meta.env.PROD ? 'Todo, incluidos los usuarios.' : 'Todo, incluidos usuarios, WhatsApp, destinatarios y plantillas.' },
+  operador: { label: 'Operador', tone: 'ok', description: import.meta.env.PROD ? 'Ve todo y registra cambios en clientes, cobros, tareas y finanzas.' : 'Ve todo, gestiona dispositivos y reintenta avisos.' },
   lectura: { label: 'Lectura', tone: 'neutral', description: 'Solo ve: no puede cambiar nada.' },
 };
 

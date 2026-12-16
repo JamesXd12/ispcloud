@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { apiRequest } from '@/api/client';
-import type { AppData } from '@/lib/repository';
-import { hydrateCloudData } from '@/lib/repository';
+import { hydrateCloudData, type CloudSnapshot } from '@/lib/repository';
 import { useAuth } from '@/lib/auth';
 import { Icon } from '@/components/Icon';
 
@@ -12,7 +11,7 @@ export function CloudDataGate({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     setState('loading');
     try {
-      hydrateCloudData(await apiRequest<AppData>('/api/app-data'));
+      hydrateCloudData(await apiRequest<CloudSnapshot>('/api/app-data'));
       setState('ready');
     } catch {
       setState('error');

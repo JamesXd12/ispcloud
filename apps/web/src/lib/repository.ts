@@ -6,7 +6,8 @@
 import * as seed from '@/data/mock';
 import { fileStorage } from '@/lib/fileStorage';
 import { nowIsoMinutes } from '@/lib/format';
-import { apiRequest } from '@/api/client';
+import { ApiError, apiRequest } from '@/api/client';
+import { mergeChanges } from '@/lib/mergeChanges';
 import { notify } from '@/components/Toast';
 import type { ActivityType, CashClosure, Customer, CustomerActivity, CustomerAttachment, CustomerNote, CutEvent, FinancialExpense, Invoice, NetworkDevice, Payment, Plan, Service, Task } from '@/types';
 
@@ -27,8 +28,10 @@ export interface AppData {
   customerActivity: CustomerActivity[];
 }
 
-/** Usuario actual de la demo (no hay login todavía). */
-export const CURRENT_USER_NAME = 'Administrador';
+/** Nombre con el que se firman notas e historial; lo fija `AuthProvider` al iniciar sesión. */
+let currentUserName = 'Administrador';
+export const getCurrentUserName = () => currentUserName;
+export const setCurrentUserName = (name: string) => { currentUserName = name; };
 
 /** Cambia la versión cuando el modelo de datos cambie para descartar datos viejos del navegador. */
 const STORAGE_KEY = 'isp-cloud-demo-v3';
@@ -68,6 +71,12 @@ function loadData(): AppData {
 
 let data = CLOUD_MODE ? emptyData() : loadData();
 let cloudWriteQueue = Promise.resolve();
+/** Último estado que se sabe guardado en la nube y su versión: base para detectar y combinar cambios ajenos. */
+let synced = data;
+let cloudVersion = 0;
+const MAX_SAVE_ATTEMPTS = 4;
+
+export interface CloudSnapshot { version: number; data: AppData }
 
 export const getAppData = (): AppData => data;
 export const subscribeToAppData = (listener: () => void): (() => void) => {
@@ -76,16 +85,47 @@ export const subscribeToAppData = (listener: () => void): (() => void) => {
 };
 
 /** Reemplaza el estado inicial de nube con los datos del tenant autenticado. */
-export function hydrateCloudData(next: AppData) {
-  data = next;
+export function hydrateCloudData(next: CloudSnapshot) {
+  data = synced = next.data;
+  cloudVersion = next.version;
   listeners.forEach(listener => listener());
+}
+
+/**
+ * Guarda en la nube. Si otra persona guardó antes, aplica los cambios propios sobre
+ * los datos más recientes y reintenta, para que nadie pierda su trabajo.
+ */
+async function saveToCloud() {
+  for (let attempt = 1; data !== synced; attempt += 1) {
+    const sent = data;
+    try {
+      const saved = await apiRequest<{ version: number }>('/api/app-data', { method: 'PUT', body: { version: cloudVersion, data: sent } });
+      cloudVersion = saved.version;
+      synced = sent;
+      return;
+    } catch (caught) {
+      if (!(caught instanceof ApiError)) throw caught;
+      if (caught.status === 403) {
+        // El rol no permite guardar: se descarta el cambio para no mostrar algo que no existe.
+        data = synced;
+        listeners.forEach(listener => listener());
+      }
+      if (caught.status !== 409 || attempt >= MAX_SAVE_ATTEMPTS) throw caught;
+      const latest = await apiRequest<CloudSnapshot>('/api/app-data');
+      const merged = mergeChanges(synced, data, latest.data);
+      hydrateCloudData(latest);
+      data = merged;
+      listeners.forEach(listener => listener());
+    }
+  }
 }
 
 function commit(next: AppData) {
   data = next;
   if (CLOUD_MODE) {
-    cloudWriteQueue = cloudWriteQueue.then(() => apiRequest<void>('/api/app-data', { method: 'PUT', body: next }))
-      .catch(() => { notify('No se pudo guardar en la nube. Revisa tu conexión y vuelve a intentar.', 'bad'); });
+    cloudWriteQueue = cloudWriteQueue.then(saveToCloud).catch(caught => {
+      notify(caught instanceof ApiError && caught.status === 403 ? caught.message : 'No se pudo guardar en la nube. Revisa tu conexión y vuelve a intentar.', 'bad');
+    });
   } else {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* La sesión sigue funcionando aunque el navegador no permita guardar. */ }
   }
@@ -101,7 +141,7 @@ const nowIso = () => nowIsoMinutes();
 
 /** Agrega una entrada al historial del cliente dentro del mismo cambio. */
 function withActivity(next: AppData, customerId: string, type: ActivityType, text: string): AppData {
-  const entry: CustomerActivity = { id: newId('act'), customerId, type, text, date: nowIso(), user: CURRENT_USER_NAME };
+  const entry: CustomerActivity = { id: newId('act'), customerId, type, text, date: nowIso(), user: currentUserName };
   return { ...next, customerActivity: [entry, ...next.customerActivity] };
 }
 

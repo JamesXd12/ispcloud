@@ -12,12 +12,15 @@ export const tenants = sqliteTable('tenants', {
 export const users = sqliteTable('users', {
   id: id(), email: text('email').notNull().unique(), name: text('name').notNull(),
   passwordHash: text('password_hash').notNull(), createdAt: createdAt(),
+  lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
 });
 
 export const memberships = sqliteTable('memberships', {
   id: id(), tenantId: text('tenant_id').notNull().references(() => tenants.id),
   userId: text('user_id').notNull().references(() => users.id),
   role: text('role', { enum: ['owner', 'admin', 'operator', 'viewer'] }).notNull(),
+  /** Un usuario no se borra: se desactiva y deja de poder entrar. */
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
   createdAt: createdAt(),
 }, (table) => [uniqueIndex('memberships_tenant_user_unique').on(table.tenantId, table.userId)]);
 
@@ -64,4 +67,6 @@ export const loginAttempts = sqliteTable('login_attempts', {
 export const tenantAppData = sqliteTable('tenant_app_data', {
   tenantId: text('tenant_id').primaryKey().references(() => tenants.id, { onDelete: 'cascade' }),
   payload: text('payload').notNull(), updatedAt: integer('updated_at').notNull(),
+  /** Aumenta con cada guardado: detecta cambios hechos a la vez por otro usuario. */
+  version: integer('version').notNull().default(0),
 });

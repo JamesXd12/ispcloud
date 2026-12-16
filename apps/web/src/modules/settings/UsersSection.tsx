@@ -11,6 +11,7 @@ import { Badge, DataTable } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatUtc } from '@/lib/format';
 import { role } from '@/lib/labels';
+import { PASSWORD_MIN } from '@/lib/runtime';
 import type { AuthUser, Role } from '@/types';
 
 const ROLES: Role[] = ['lectura', 'operador', 'admin'];
@@ -28,7 +29,9 @@ export function UsersSection() {
   return <>
     <div className="section-head">
       <p className="muted small">
-        <b>Lectura</b> solo ve. <b>Operador</b> además gestiona dispositivos y reintenta avisos. <b>Administrador</b> además configura WhatsApp, destinatarios, plantillas y usuarios.
+        {import.meta.env.PROD
+          ? <><b>Lectura</b> solo ve. <b>Operador</b> además registra y edita clientes, cobros, tareas y finanzas. <b>Administrador</b> además gestiona usuarios.</>
+          : <><b>Lectura</b> solo ve. <b>Operador</b> además gestiona dispositivos y reintenta avisos. <b>Administrador</b> además configura WhatsApp, destinatarios, plantillas y usuarios.</>}
       </p>
       <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}><Icon name="plus" size={15} />Agregar usuario</button>
     </div>
@@ -95,7 +98,7 @@ function UserForm({ user, isSelf, onClose, onSaved }: { user?: AuthUser; isSelf:
           {ROLES.map(value => <option key={value} value={value}>{role[value].label}</option>)}
         </select>
       </Field>
-      {!user && <Field label="Contraseña inicial" error={fields.password} hint="Mínimo 10 caracteres. La persona puede cambiarla luego en Configuración → Mi cuenta.">
+      {!user && <Field label="Contraseña inicial" error={fields.password} hint={`Mínimo ${PASSWORD_MIN} caracteres. La persona puede cambiarla luego en Configuración → Mi cuenta.`}>
         <input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" />
       </Field>}
       {user && !isSelf && <label className="check-row">
@@ -136,7 +139,7 @@ function ResetPasswordForm({ user, isSelf, onClose }: { user: AuthUser; isSelf: 
   return <Modal title="Asignar contraseña" subtitle={`${user.name} · ${user.email}`} onClose={onClose} size="sm">
     <form className="record-form" onSubmit={submit} noValidate>
       <p className="muted small">Para cuando alguien olvidó su contraseña. Se cierran todas sus sesiones abiertas{isSelf ? ', también esta' : ''}.</p>
-      <Field label="Nueva contraseña" error={fields.password} hint="Mínimo 10 caracteres. Entrégala por un medio seguro.">
+      <Field label="Nueva contraseña" error={fields.password} hint={`Mínimo ${PASSWORD_MIN} caracteres. Entrégala por un medio seguro.`}>
         <input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" autoFocus />
       </Field>
       {error && <p className="form-error" role="alert">{error}</p>}

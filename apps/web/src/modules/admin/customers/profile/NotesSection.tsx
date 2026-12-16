@@ -5,7 +5,7 @@ import { notify } from '@/components/Toast';
 import { Badge, EmptyState } from '@/components/ui';
 import { formatDateTime, nowIsoMinutes } from '@/lib/format';
 import { noteCategory } from '@/lib/labels';
-import { CURRENT_USER_NAME, deleteCustomerNote, newId, saveCustomerNote } from '@/lib/repository';
+import { deleteCustomerNote, getCurrentUserName, newId, saveCustomerNote } from '@/lib/repository';
 import { useAppData } from '@/lib/useAppData';
 import type { CustomerNote, NoteCategory } from '@/types';
 
@@ -64,7 +64,7 @@ function NoteComposer({ customerId, note, onDone }: { customerId: string; note?:
     const now = nowIsoMinutes();
     saveCustomerNote(note
       ? { ...note, category, text: text.trim(), updatedAt: now }
-      : { id: newId('note'), customerId, category, text: text.trim(), createdAt: now, author: CURRENT_USER_NAME });
+      : { id: newId('note'), customerId, category, text: text.trim(), createdAt: now, author: getCurrentUserName() });
     notify(note ? 'Nota actualizada' : 'Nota agregada');
     setText('');
     onDone?.();

@@ -1,5 +1,11 @@
 # Changelog
 
+## Usuarios en la versión de Cloudflare
+- Configuración → Usuarios disponible en producción para administradores: alta con rol y contraseña inicial, edición, desactivación y asignación de contraseña. Migración D1 `0003_team_users`.
+- Varias personas pueden trabajar a la vez: los datos de la empresa llevan versión y los cambios simultáneos se combinan registro por registro, en lugar de que el último en guardar borre lo de los demás.
+- Las notas y el historial del cliente se firman con el nombre de quien inició sesión.
+- Corregido: escribir mal la contraseña actual al cambiarla cerraba la sesión del panel.
+
 ## Cifrado de contraseñas compatible con Workers
 - Corregido: PBKDF2 usaba 120 000 iteraciones y Workers admite 100 000 como máximo, lo que impedía crear el primer administrador. Ahora usa 100 000, con una prueba que vigila el límite.
 
