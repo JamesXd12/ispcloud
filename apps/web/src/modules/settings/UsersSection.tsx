@@ -53,7 +53,7 @@ export function UsersSection() {
 }
 
 function UserForm({ user, isSelf, onClose, onSaved }: { user?: AuthUser; isSelf: boolean; onClose: () => void; onSaved: () => void }) {
-  const { setUser } = useAuth();
+  const { user: me, setUser } = useAuth();
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [userRole, setUserRole] = useState<Role>(user?.role ?? 'operador');
@@ -69,7 +69,7 @@ function UserForm({ user, isSelf, onClose, onSaved }: { user?: AuthUser; isSelf:
     try {
       if (user) {
         const saved = await usersApi.update(user.id, { name: name.trim(), email, role: userRole, active });
-        if (isSelf) setUser(saved);
+        if (isSelf) setUser({ ...me, ...saved });
         notify('Usuario actualizado');
       } else {
         await usersApi.create({ name: name.trim(), email, role: userRole, password });
@@ -89,7 +89,7 @@ function UserForm({ user, isSelf, onClose, onSaved }: { user?: AuthUser; isSelf:
     <form className="record-form" onSubmit={submit} noValidate>
       <div className="form-grid">
         <Field label="Nombre" error={fields.name}><input value={name} onChange={event => setName(event.target.value)} autoComplete="off" /></Field>
-        <Field label="Correo" error={fields.email} hint="Con este correo inicia sesión.">
+        <Field label="Correo" error={fields.email} hint="Con este correo inicia sesión. Solo puede estar en una empresa.">
           <input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="off" />
         </Field>
       </div>

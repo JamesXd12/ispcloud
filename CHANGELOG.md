@@ -1,5 +1,11 @@
 # Changelog
 
+## Varias empresas
+- **Empresas** en Configuración, para el administrador de la plataforma: alta con su primer administrador, cambio de nombre y suspensión. Migración D1 `0004_companies`.
+- **Corregido (importante):** si en un navegador se entraba con otra empresa, una pestaña que seguía abierta podía guardar los datos de la primera en la segunda. Ahora la API lo rechaza y pide volver a entrar.
+- El panel muestra el nombre de la empresa y, al salir, borra sus datos de la memoria.
+- La base de datos garantiza que un usuario pertenezca a una sola empresa.
+
 ## Facturación, importación y trabajo en equipo
 - **Corregido (importante):** en producción, Conexiones mostraba «Restablecer datos de ejemplo», que habría reemplazado los datos reales de la empresa. Ahora solo existe en modo local.
 - **Facturación:** generar las facturas del mes sin duplicar, facturas sueltas con concepto, anulación de las que no tienen pagos y paso automático a vencida. Antes no había forma de crear facturas, así que cobros y cortes no se podían usar con datos reales.

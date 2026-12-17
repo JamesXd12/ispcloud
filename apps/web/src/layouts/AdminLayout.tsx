@@ -55,7 +55,7 @@ function UserMenu() {
         <span className="topbar-user-name"><strong>{user.name}</strong><span>{roleLabel[user.role].label}</span></span>
       </button>
       {open && <div className="user-menu" role="menu">
-        <div className="user-menu-head"><strong>{user.name}</strong><span>{user.email}</span></div>
+        <div className="user-menu-head"><strong>{user.name}</strong><span>{user.email}</span>{user.company && <span>{user.company.name}</span>}</div>
         <Link role="menuitem" to="/admin/configuracion" onClick={() => setOpen(false)}><Icon name="user" size={16} />Mi cuenta</Link>
         {LOCAL_DEMO_MODE ? <span className="user-menu-head muted">Modo local · datos de este navegador</span>
           : <button role="menuitem" onClick={() => void signOut()}><Icon name="logOut" size={16} />Cerrar sesión</button>}
@@ -67,7 +67,8 @@ function UserMenu() {
 export default function AdminLayout() {
   useSeo({ title: 'ISP Cloud | Administración', description: 'Panel privado.', noindex: true, path: '/admin' });
   // Con el rol Lectura, los estilos ocultan los controles marcados con `data-write`; el permiso lo aplica el servidor.
-  const readOnly = !useAuth().can('operador');
+  const { can, user } = useAuth();
+  const readOnly = !can('operador');
   const [theme, toggleTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -107,7 +108,7 @@ export default function AdminLayout() {
   return (
     <div className={`shell${menuOpen ? ' menu-open' : ''}${readOnly ? ' read-only' : ''}`}>
       <aside className="sidebar" aria-label="Navegación principal">
-        <div className="brand"><span className="brand-mark"><Icon name="logo" size={20} /></span><span>ISP Cloud</span></div>
+        <div className="brand"><span className="brand-mark"><Icon name="logo" size={20} /></span><span className="brand-text">ISP Cloud{user?.company && <small title={user.company.name}>{user.company.name}</small>}</span></div>
         <nav className="nav">
           <span className="nav-section">Monitoreo</span>
           {monitoring.map(renderLink)}

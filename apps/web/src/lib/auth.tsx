@@ -7,8 +7,8 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authApi } from '@/api/auth';
-import { ApiError, SESSION_EXPIRED_EVENT } from '@/api/client';
-import { setCurrentUser } from '@/lib/repository';
+import { ApiError, SESSION_EXPIRED_EVENT, setSessionTenant } from '@/api/client';
+import { clearCloudData, flushCloudData, setCurrentUser } from '@/lib/repository';
 import { LOCAL_DEMO_MODE } from '@/lib/runtime';
 import type { AuthUser, Role } from '@/types';
 
@@ -38,38 +38,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { if (user && !LOCAL_DEMO_MODE) setCurrentUser(user.name, user.role !== 'lectura'); }, [user]);
 
+  /** Fija la empresa antes de cualquier otra petición. */
+  const startSession = useCallback((signedIn: AuthUser) => {
+    setSessionTenant(signedIn.company?.id ?? null);
+    setUserState(signedIn);
+    setStatus('authenticated');
+  }, []);
+
+  /** Al salir no queda en memoria nada de la empresa anterior. */
+  const endSession = useCallback((next: AuthStatus) => {
+    setSessionTenant(null);
+    clearCloudData();
+    setUserState(null);
+    setStatus(next);
+  }, []);
+
   const refresh = useCallback(async () => {
     if (LOCAL_DEMO_MODE) { setUserState(LOCAL_USER); setStatus('authenticated'); return; }
     setStatus('loading');
+    setSessionTenant(null);
     try {
-      setUserState(await authApi.me());
-      setStatus('authenticated');
+      startSession(await authApi.me());
     } catch (caught) {
-      setUserState(null);
-      setStatus(caught instanceof ApiError && caught.status === 401 ? 'anonymous' : 'unreachable');
+      endSession(caught instanceof ApiError && caught.status === 401 ? 'anonymous' : 'unreachable');
     }
-  }, []);
+  }, [startSession, endSession]);
 
   useEffect(() => { if (!LOCAL_DEMO_MODE) void refresh(); }, [refresh]);
 
   useEffect(() => {
-    const expired = () => { setUserState(null); setStatus('anonymous'); };
+    const expired = () => endSession('anonymous');
     window.addEventListener(SESSION_EXPIRED_EVENT, expired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
-  }, []);
+  }, [endSession]);
 
   const login = useCallback(async (email: string, password: string) => {
     if (LOCAL_DEMO_MODE) { setUserState(LOCAL_USER); setStatus('authenticated'); return LOCAL_USER; }
     const signedIn = await authApi.login(email, password);
-    setUserState(signedIn);
-    setStatus('authenticated');
+    startSession(signedIn);
     return signedIn;
-  }, []);
+  }, [startSession]);
 
   const logout = useCallback(async () => {
     if (LOCAL_DEMO_MODE) return;
-    try { await authApi.logout(); } finally { setUserState(null); setStatus('anonymous'); }
-  }, []);
+    await flushCloudData();
+    try { await authApi.logout(); } finally { endSession('anonymous'); }
+  }, [endSession]);
 
   const value = useMemo<AuthContextValue>(() => ({
     status, user, login, logout, refresh,

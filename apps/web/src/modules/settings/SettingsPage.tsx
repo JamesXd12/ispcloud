@@ -5,12 +5,14 @@ import { useAuth } from '@/lib/auth';
 import { LOCAL_DEMO_MODE } from '@/lib/runtime';
 import { AccountSection } from '@/modules/settings/AccountSection';
 import { ActivitySection } from '@/modules/settings/ActivitySection';
+import { CompaniesSection } from '@/modules/settings/CompaniesSection';
 import { DataSection } from '@/modules/settings/DataSection';
 import { UsersSection } from '@/modules/settings/UsersSection';
 
-type Section = 'cuenta' | 'usuarios' | 'datos' | 'actividad';
+type Section = 'cuenta' | 'usuarios' | 'datos' | 'actividad' | 'empresas';
 const ALL: SegmentOption<Section>[] = [
   { value: 'cuenta', label: 'Mi cuenta' }, { value: 'usuarios', label: 'Usuarios' }, { value: 'datos', label: 'Datos y respaldo' }, { value: 'actividad', label: 'Actividad' },
+  { value: 'empresas', label: 'Empresas' },
 ];
 
 /** Cuenta propia (todos) y, para administradores, usuarios y registro de actividad. */
@@ -28,10 +30,10 @@ function LocalSettingsPage() {
 }
 
 function ConnectedSettingsPage() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   // En Cloudflare todavía no hay registro de actividad; el respaldo solo aplica a los datos en la nube.
   const hidden: Section = import.meta.env.PROD ? 'actividad' : 'datos';
-  const sections = ALL.filter(option => option.value === 'cuenta' || (can('admin') && option.value !== hidden));
+  const sections = ALL.filter(option => option.value === 'empresas' ? user?.platformAdmin : option.value === 'cuenta' || (can('admin') && option.value !== hidden));
   const [params, setParams] = useSearchParams();
   const requested = params.get('seccion') as Section | null;
   const section: Section = sections.some(option => option.value === requested) ? requested! : 'cuenta';
@@ -44,6 +46,7 @@ function ConnectedSettingsPage() {
     {section === 'cuenta' && <AccountSection />}
     {section === 'usuarios' && <UsersSection />}
     {section === 'datos' && <DataSection />}
+    {section === 'empresas' && <CompaniesSection />}
     {section === 'actividad' && <ActivitySection />}
   </>;
 }

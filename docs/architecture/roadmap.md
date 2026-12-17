@@ -22,8 +22,8 @@ La aplicación local existente se conserva. `npm run dev` no requiere API ni bas
 |---|---|---|
 | C1 | Monorepo npm y traslado del frontend sin rediseño | Hecha |
 | C2 | Worker Hono, endpoint `/api/health`, assets SPA, base D1 y despliegue con Workers Builds | Hecha |
-| C3 | Esquema inicial con tenant, usuarios, membresías, sesiones, sedes, equipos y agentes | Hecha (migración D1 inicial generada; falta verificar aislamiento en servicios) |
-| C4 | Sesiones seguras, creación del primer administrador y aislamiento de datos por tenant | Inicial, con gestión de usuarios; falta recuperación de cuenta por correo |
+| C3 | Esquema inicial con tenant, usuarios, membresías, sesiones, sedes, equipos y agentes | Hecha (migración D1 inicial generada; aislamiento probado con dos empresas) |
+| C4 | Sesiones seguras, creación del primer administrador y aislamiento de datos por tenant | Inicial, con gestión de usuarios y de empresas; falta recuperación de cuenta por correo |
 | C5 | Persistencia D1 de clientes, planes, conexiones, pagos, tareas y finanzas | Inicial, como documento de datos por tenant; falta normalizar tablas y añadir CRUD de facturas |
 | C6 | Agente Python con conexión HTTPS saliente desde la LAN | Pendiente |
 | C7 | Archivos privados en R2 y notificaciones Meta seguras | Pendiente |

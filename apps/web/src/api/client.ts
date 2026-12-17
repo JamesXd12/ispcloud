@@ -22,19 +22,28 @@ export const UNREACHABLE_MESSAGE = 'No se pudo conectar con el servidor de ISP C
 /** Se emite en `window` cuando la API responde 401: la sesión venció o se cerró en otro lado. */
 export const SESSION_EXPIRED_EVENT = 'isp:session-expired';
 
-export async function apiRequest<T>(path: string, options: { method?: string; body?: unknown; query?: Record<string, string | undefined> } = {}): Promise<T> {
+/**
+ * Empresa con la que entró esta pestaña. Viaja en cada petición: si otra pestaña entró con
+ * otra empresa (la cookie es compartida), la API la rechaza en vez de mezclar datos.
+ */
+let sessionTenant: string | null = null;
+export const getSessionTenant = () => sessionTenant;
+export const setSessionTenant = (tenantId: string | null) => { sessionTenant = tenantId; };
+
+export async function apiRequest<T>(path: string, options: { method?: string; body?: unknown; query?: Record<string, string | undefined>; tenantId?: string | null } = {}): Promise<T> {
   if (LOCAL_DEMO_MODE) return localRequest<T>(path, options);
   const params = new URLSearchParams();
   Object.entries(options.query ?? {}).forEach(([key, value]) => { if (value) params.set(key, value); });
   const search = params.toString();
   const url = `${API_BASE}${path}${search ? `?${search}` : ''}`;
+  const tenantId = options.tenantId ?? sessionTenant;
   let response: Response;
   try {
     response = await fetch(url, {
       method: options.method ?? 'GET',
       // La cookie de sesión también viaja si la API está en otro origen (VITE_API_URL).
       credentials: 'include',
-      headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...(options.body !== undefined && { 'Content-Type': 'application/json' }), ...(tenantId && { 'X-Tenant-Id': tenantId }) },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch {

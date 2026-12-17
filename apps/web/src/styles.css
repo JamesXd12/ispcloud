@@ -1054,3 +1054,7 @@ a.network-mode:hover { border-color: var(--sidebar-text); }
 
 /* Los estilos de los formularios no deben mostrar campos ocultos (p. ej. el selector de archivos de DropZone). */
 [hidden] { display: none !important; }
+
+/* ---------- Empresa de la sesión ---------- */
+.brand-text { min-width: 0; }
+.brand-text small { display: block; overflow: hidden; font-size: .74rem; font-weight: 500; opacity: .7; text-overflow: ellipsis; white-space: nowrap; }

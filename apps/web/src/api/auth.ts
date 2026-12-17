@@ -1,5 +1,5 @@
 import { apiRequest } from '@/api/client';
-import type { AuditEntry, AuthUser, UserInput } from '@/types';
+import type { AuditEntry, AuthUser, Company, UserInput } from '@/types';
 
 /** Sesión: la cookie la pone y la quita el backend (HttpOnly); el frontend nunca ve el token. */
 export const authApi = {
@@ -18,6 +18,14 @@ export const usersApi = {
   create: (input: UserInput) => apiRequest<AuthUser>('/api/users', { method: 'POST', body: input }),
   update: (id: string, input: UserInput) => apiRequest<AuthUser>(`/api/users/${id}`, { method: 'PUT', body: input }),
   resetPassword: (id: string, password: string) => apiRequest<void>(`/api/users/${id}/password`, { method: 'POST', body: { password } }),
+};
+
+/** Empresas de la plataforma; la API solo responde a quien la administra. */
+export const companiesApi = {
+  list: () => apiRequest<Company[]>('/api/platform/companies'),
+  create: (input: { companyName: string; name: string; email: string; password: string }) =>
+    apiRequest<Company>('/api/platform/companies', { method: 'POST', body: input }),
+  update: (id: string, input: { companyName: string; active: boolean }) => apiRequest<Company>(`/api/platform/companies/${id}`, { method: 'PUT', body: input }),
 };
 
 export const auditApi = {

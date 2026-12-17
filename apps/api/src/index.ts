@@ -12,7 +12,7 @@ export interface Env {
   ASSETS: Fetcher;
 }
 
-interface Identity { userId: string; tenantId: string; sessionId: string; user: Record<string, unknown>; role: string }
+interface Identity { userId: string; tenantId: string; sessionId: string; user: Record<string, unknown>; role: string; platformAdmin: boolean }
 const app = new Hono<{ Bindings: Env; Variables: { identity: Identity } }>();
 type AppContext = Context<{ Bindings: Env; Variables: { identity: Identity } }>;
 const jsonError = (context: AppContext, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500, detail: string) => context.json({ detail }, status);
@@ -69,6 +69,13 @@ function toAuthUser(row: Record<string, unknown>) {
     createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
   };
 }
+
+/** Usuario de la sesión: además de sus datos, la empresa a la que pertenece. */
+const toSessionUser = (row: Record<string, unknown>) => ({
+  ...toAuthUser(row), company: { id: String(row.tenant_id), name: String(row.tenant_name) }, platformAdmin: Number(row.platform_admin) === 1,
+});
+
+const companySlug = (name: string) => `${name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'isp'}-${crypto.randomUUID().slice(0, 8)}`;
 
 function setSessionCookie(context: AppContext, token: string) {
   context.header('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_SECONDS}`);
@@ -132,7 +139,7 @@ app.post('/api/auth/setup', async (context) => {
   const userId = crypto.randomUUID();
   const tenantId = crypto.randomUUID();
   const membershipId = crypto.randomUUID();
-  const slug = `${companyName.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'isp'}-${crypto.randomUUID().slice(0, 8)}`;
+  const slug = companySlug(companyName);
   try {
     // Hash before claiming the code, then create the account and consume the code
     // in one atomic D1 batch. A failed write rolls the claim back, so the user can retry.
@@ -145,8 +152,8 @@ app.post('/api/auth/setup', async (context) => {
         SELECT ?, ?, ?, 'active', ? WHERE EXISTS (
           SELECT 1 FROM setup_tokens WHERE token_hash = ? AND used_at = ?
         ) AND NOT EXISTS (SELECT 1 FROM users)`).bind(tenantId, companyName, slug, now, tokenHash, now),
-      context.env.DB.prepare(`INSERT INTO users (id, email, name, password_hash, created_at)
-        SELECT ?, ?, ?, ?, ? WHERE EXISTS (
+      context.env.DB.prepare(`INSERT INTO users (id, email, name, password_hash, created_at, platform_admin)
+        SELECT ?, ?, ?, ?, ?, 1 WHERE EXISTS (
           SELECT 1 FROM setup_tokens WHERE token_hash = ? AND used_at = ?
         ) AND EXISTS (SELECT 1 FROM tenants WHERE id = ?)
           AND NOT EXISTS (SELECT 1 FROM users)`).bind(userId, email, name, passwordHash, now, tokenHash, now, tenantId),
@@ -175,12 +182,15 @@ app.post('/api/auth/login', async (context) => {
   const now = Math.floor(Date.now() / 1000);
   const attempt = await context.env.DB.prepare('SELECT attempts, locked_until FROM login_attempts WHERE email = ?').bind(email).first<{ attempts: number; locked_until: number | null }>();
   if (Number(attempt?.locked_until ?? 0) > now) return jsonError(context, 429, 'Demasiados intentos. Espera 15 minutos y vuelve a intentar.');
-  const row = await context.env.DB.prepare(`SELECT users.id AS user_id, users.name, users.email, users.password_hash, users.created_at,
-      memberships.role, memberships.active, tenants.id AS tenant_id, tenants.status AS tenant_status
+  const row = await context.env.DB.prepare(`SELECT users.id AS user_id, users.name, users.email, users.password_hash, users.created_at, users.platform_admin,
+      memberships.role, memberships.active, tenants.id AS tenant_id, tenants.name AS tenant_name, tenants.status AS tenant_status
     FROM users JOIN memberships ON memberships.user_id = users.id
     JOIN tenants ON tenants.id = memberships.tenant_id WHERE users.email = ? LIMIT 1`).bind(email).first<Record<string, unknown>>();
   const valid = await verifyPassword(password, row ? String(row.password_hash) : null);
-  if (!row || !valid || row.tenant_status !== 'active' || Number(row.active) !== 1) {
+  if (row && valid && Number(row.active) === 1 && row.tenant_status !== 'active') {
+    return jsonError(context, 403, 'El acceso de tu empresa está suspendido. Comunícate con el administrador de la plataforma.');
+  }
+  if (!row || !valid || Number(row.active) !== 1) {
     const attempts = Number(attempt?.attempts ?? 0) + 1;
     const lockedUntil = attempts >= 5 ? now + 900 : null;
     await context.env.DB.prepare(`INSERT INTO login_attempts (email, attempts, locked_until) VALUES (?, ?, ?)
@@ -192,7 +202,7 @@ app.post('/api/auth/login', async (context) => {
     context.env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now, row.user_id),
   ]);
   await createSession(context, String(row.user_id));
-  return context.json(toAuthUser({ ...row, last_login_at: now }));
+  return context.json(toSessionUser({ ...row, last_login_at: now }));
 });
 
 app.use('/api/*', async (context, next) => {
@@ -200,13 +210,18 @@ app.use('/api/*', async (context, next) => {
   const rawToken = cookieValue(context.req.header('Cookie'), SESSION_COOKIE);
   if (!rawToken) return jsonError(context, 401, 'Inicia sesión para continuar.');
   const now = Math.floor(Date.now() / 1000);
-  const row = await context.env.DB.prepare(`SELECT sessions.id AS session_id, users.id AS user_id, users.name, users.email, users.created_at, users.last_login_at,
-      memberships.role, memberships.active, tenants.id AS tenant_id, tenants.status AS tenant_status
+  const row = await context.env.DB.prepare(`SELECT sessions.id AS session_id, users.id AS user_id, users.name, users.email, users.created_at, users.last_login_at, users.platform_admin,
+      memberships.role, memberships.active, tenants.id AS tenant_id, tenants.name AS tenant_name, tenants.status AS tenant_status
     FROM sessions JOIN users ON users.id = sessions.user_id
     JOIN memberships ON memberships.user_id = users.id JOIN tenants ON tenants.id = memberships.tenant_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND tenants.status = 'active' AND memberships.active = 1 LIMIT 1`).bind(await sha256(rawToken), now).first<Record<string, unknown>>();
   if (!row) return jsonError(context, 401, 'La sesión venció. Inicia sesión otra vez.');
-  const identity: Identity = { userId: String(row.user_id), tenantId: String(row.tenant_id), sessionId: String(row.session_id), role: String(row.role), user: toAuthUser(row) };
+  // Otra pestaña pudo entrar con otra empresa en este navegador: sin esto, la primera leería o guardaría datos en la equivocada.
+  const expectedTenant = context.req.header('X-Tenant-Id');
+  if (expectedTenant && expectedTenant !== row.tenant_id) {
+    return jsonError(context, 401, 'En este navegador se inició sesión con otra empresa. Vuelve a entrar para continuar.');
+  }
+  const identity: Identity = { platformAdmin: Number(row.platform_admin) === 1, userId: String(row.user_id), tenantId: String(row.tenant_id), sessionId: String(row.session_id), role: String(row.role), user: toSessionUser(row) };
   context.set('identity', identity);
   return next();
 });
@@ -241,7 +256,7 @@ app.post('/api/auth/password', async (context) => {
 
 /* ---------- Usuarios de la empresa (solo administradores) ---------- */
 
-const USER_COLUMNS = `users.id AS user_id, users.name, users.email, users.created_at, users.last_login_at, memberships.role, memberships.active`;
+const USER_COLUMNS = `users.id AS user_id, users.name, users.email, users.created_at, users.last_login_at, users.platform_admin, memberships.role, memberships.active`;
 
 app.use('/api/users/*', async (context, next) => {
   const { role } = context.get('identity');
@@ -259,6 +274,10 @@ function findUser(context: AppContext, userId: string) {
 /** Condición SQL: quien ejecuta sigue siendo administrador activo (evita que dos se quiten el acceso a la vez). */
 const ACTOR_IS_ADMIN = `EXISTS (SELECT 1 FROM memberships AS actor WHERE actor.tenant_id = ? AND actor.user_id = ?
   AND actor.active = 1 AND actor.role IN ('owner', 'admin'))`;
+
+/** Solo el propio administrador de la plataforma cambia su cuenta: si no, otro administrador de su empresa podría tomar ese acceso. */
+const isProtected = (user: Record<string, unknown>, identity: Identity) => Number(user.platform_admin) === 1 && user.user_id !== identity.userId;
+const PROTECTED_USER = 'Esta cuenta administra la plataforma: solo esa persona puede cambiarla.';
 
 const isUniqueError = (error: unknown) => String(error).includes('UNIQUE constraint failed');
 
@@ -312,6 +331,7 @@ app.put('/api/users/:id', async (context) => {
   const identity = context.get('identity');
   const current = await findUser(context, context.req.param('id'));
   if (!current) return jsonError(context, 404, 'Usuario no encontrado.');
+  if (isProtected(current, identity)) return jsonError(context, 403, PROTECTED_USER);
   const userId = String(current.user_id);
   const active = body?.active === true;
   const sameRole = mapRole(String(current.role)) === mapRole(role);
@@ -345,6 +365,7 @@ app.post('/api/users/:id/password', async (context) => {
   const user = await findUser(context, context.req.param('id'));
   if (!user) return jsonError(context, 404, 'Usuario no encontrado.');
   const identity = context.get('identity');
+  if (isProtected(user, identity)) return jsonError(context, 403, PROTECTED_USER);
   const actor = [identity.tenantId, identity.userId];
   const results = await context.env.DB.batch([
     context.env.DB.prepare(`UPDATE users SET password_hash = ? WHERE id = ? AND ${ACTOR_IS_ADMIN}`).bind(await hashPassword(password), user.user_id, ...actor),
@@ -355,6 +376,85 @@ app.post('/api/users/:id/password', async (context) => {
   return context.body(null, 204);
 });
 
+/* ---------- Empresas (solo quien administra la plataforma) ---------- */
+
+app.use('/api/platform/*', async (context, next) => {
+  if (!context.get('identity').platformAdmin) return jsonError(context, 403, 'Solo el administrador de la plataforma puede gestionar empresas.');
+  if (context.req.method !== 'GET' && !sameOrigin(context)) return jsonError(context, 403, 'Origen no permitido.');
+  return next();
+});
+
+/** Datos de la cuenta de cada empresa. Nunca incluye sus clientes, cobros ni otros registros. */
+const COMPANY_QUERY = `SELECT tenants.id, tenants.name, tenants.status, tenants.created_at,
+    (SELECT COUNT(*) FROM memberships WHERE memberships.tenant_id = tenants.id AND memberships.active = 1) AS users,
+    (SELECT users.email FROM users JOIN memberships ON memberships.user_id = users.id WHERE memberships.tenant_id = tenants.id AND memberships.role = 'owner' LIMIT 1) AS owner_email,
+    (SELECT MAX(users.last_login_at) FROM users JOIN memberships ON memberships.user_id = users.id WHERE memberships.tenant_id = tenants.id) AS last_login_at,
+    (SELECT length(CAST(payload AS BLOB)) FROM tenant_app_data WHERE tenant_app_data.tenant_id = tenants.id) AS bytes
+  FROM tenants`;
+
+const toCompany = (row: Record<string, unknown>) => ({
+  id: String(row.id), name: String(row.name), active: row.status === 'active', users: Number(row.users), ownerEmail: row.owner_email ? String(row.owner_email) : null,
+  storageBytes: Number(row.bytes ?? 0), lastLoginAt: row.last_login_at ? new Date(Number(row.last_login_at) * 1000).toISOString() : null,
+  createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
+});
+
+const findCompany = (context: AppContext, id: string) => context.env.DB.prepare(`${COMPANY_QUERY} WHERE tenants.id = ?`).bind(id).first<Record<string, unknown>>();
+
+function readCompanyName(body: Record<string, unknown> | null) {
+  const companyName = typeof body?.companyName === 'string' ? body.companyName.trim() : '';
+  return { companyName, fields: (!companyName || companyName.length > 120 ? { companyName: 'Escribe un nombre de hasta 120 caracteres.' } : {}) as Record<string, string> };
+}
+
+app.get('/api/platform/companies', async (context) => {
+  const { results } = await context.env.DB.prepare(`${COMPANY_QUERY} ORDER BY tenants.name COLLATE NOCASE`).all<Record<string, unknown>>();
+  return context.json(results.map(toCompany));
+});
+
+/** Crea la empresa vacía y su primer administrador, todo o nada. */
+app.post('/api/platform/companies', async (context) => {
+  const body = await context.req.json<Record<string, unknown>>().catch(() => null);
+  const { companyName, fields } = readCompanyName(body);
+  const admin = readUserInput({ ...body, role: 'admin' });
+  Object.assign(fields, admin.fields);
+  const password = body?.password;
+  if (!validPassword(password)) fields.password = PASSWORD_HINT;
+  if (Object.keys(fields).length || !validPassword(password)) return fieldError(context, 400, 'Revisa los datos de la empresa.', fields);
+  const now = Math.floor(Date.now() / 1000);
+  const tenantId = crypto.randomUUID();
+  const userId = crypto.randomUUID();
+  const passwordHash = await hashPassword(password);
+  const { DB } = context.env;
+  try {
+    await DB.batch([
+      DB.prepare("INSERT INTO tenants (id, name, slug, status, created_at) VALUES (?, ?, ?, 'active', ?)").bind(tenantId, companyName, companySlug(companyName), now),
+      DB.prepare('INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)').bind(userId, admin.email, admin.name, passwordHash, now),
+      DB.prepare("INSERT INTO memberships (id, tenant_id, user_id, role, created_at) VALUES (?, ?, ?, 'owner', ?)").bind(crypto.randomUUID(), tenantId, userId, now),
+      DB.prepare('INSERT INTO tenant_app_data (tenant_id, payload, updated_at) VALUES (?, ?, ?)').bind(tenantId, JSON.stringify(emptyAppData), now),
+    ]);
+  } catch (error) {
+    if (isUniqueError(error)) return fieldError(context, 409, 'Ya existe un usuario con ese correo.', { email: 'Correo ya registrado.' });
+    throw error;
+  }
+  return context.json(toCompany((await findCompany(context, tenantId))!), 201);
+});
+
+/** Cambia el nombre o suspende el acceso. Suspender cierra las sesiones y conserva los datos. */
+app.put('/api/platform/companies/:id', async (context) => {
+  const body = await context.req.json<Record<string, unknown>>().catch(() => null);
+  const { companyName, fields } = readCompanyName(body);
+  const active = body?.active;
+  if (typeof active !== 'boolean') fields.active = 'Indica si está activa.';
+  if (Object.keys(fields).length) return fieldError(context, 400, 'Revisa los datos de la empresa.', fields);
+  const id = context.req.param('id');
+  if (!active && id === context.get('identity').tenantId) return jsonError(context, 409, 'No puedes suspender tu propia empresa.');
+  if (!(await findCompany(context, id))) return jsonError(context, 404, 'Empresa no encontrada.');
+  const { DB } = context.env;
+  const statements = [DB.prepare('UPDATE tenants SET name = ?, status = ? WHERE id = ?').bind(companyName, active ? 'active' : 'suspended', id)];
+  if (!active) statements.push(DB.prepare('DELETE FROM sessions WHERE user_id IN (SELECT user_id FROM memberships WHERE tenant_id = ?)').bind(id));
+  await DB.batch(statements);
+  return context.json(toCompany((await findCompany(context, id))!));
+});
+
 app.get('/api/monitoring/status', (context) => context.json({ running: false, lastCycleAt: null, startedAt: null, intervalSeconds: null, devicesChecked: 0, cycleDurationMs: null, probeMethod: null, lastError: null }));
 app.get('/api/monitoring/overview', (context) => context.json({ overall: 'unknown', monitored: 0, online: 0, degraded: 0, offline: 0, unknown: 0, availability24h: null, avgLatencyMs: null, avgLossPct: null, alerts: [], recentEvents: [] }));
 app.get('/api/monitoring/states', (context) => context.json([]));
@@ -363,14 +463,16 @@ app.get('/api/events', (context) => context.json([]));
 app.get('/api/app-data', async (context) => {
   const { tenantId } = context.get('identity');
   const row = await context.env.DB.prepare('SELECT payload, version FROM tenant_app_data WHERE tenant_id = ?').bind(tenantId).first<{ payload: string; version: number }>();
-  if (!row) return context.json({ version: 0, data: emptyAppData });
-  try { return context.json({ version: Number(row.version), data: JSON.parse(row.payload) }); }
+  if (!row) return context.json({ tenantId, version: 0, data: emptyAppData });
+  try { return context.json({ tenantId, version: Number(row.version), data: JSON.parse(row.payload) }); }
   catch { return jsonError(context, 500, 'Los datos de esta empresa no se pudieron leer.'); }
 });
 
 app.put('/api/app-data', async (context) => {
   if (!sameOrigin(context)) return jsonError(context, 403, 'Origen no permitido.');
   const identity = context.get('identity');
+  // Obligatorio al guardar: el navegador declara de qué empresa son los datos (se compara arriba con la sesión).
+  if (!context.req.header('X-Tenant-Id')) return jsonError(context, 400, 'Recarga la página para usar la versión actual del panel.');
   if (identity.role === 'viewer') return jsonError(context, 403, 'Tu rol no permite guardar cambios.');
   if (Number(context.req.header('Content-Length') ?? 0) > 900_000) return jsonError(context, 413, 'Los datos exceden el límite de almacenamiento inicial.');
   const request = await context.req.json<{ version?: unknown; data?: Record<string, unknown> }>().catch(() => null);

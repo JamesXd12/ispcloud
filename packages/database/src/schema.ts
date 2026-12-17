@@ -13,6 +13,8 @@ export const users = sqliteTable('users', {
   id: id(), email: text('email').notNull().unique(), name: text('name').notNull(),
   passwordHash: text('password_hash').notNull(), createdAt: createdAt(),
   lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
+  /** Administra las empresas de la plataforma (alta y suspensión); no da acceso a los datos de otras empresas. */
+  platformAdmin: integer('platform_admin', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const memberships = sqliteTable('memberships', {
@@ -22,7 +24,11 @@ export const memberships = sqliteTable('memberships', {
   /** Un usuario no se borra: se desactiva y deja de poder entrar. */
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   createdAt: createdAt(),
-}, (table) => [uniqueIndex('memberships_tenant_user_unique').on(table.tenantId, table.userId)]);
+}, (table) => [
+  uniqueIndex('memberships_tenant_user_unique').on(table.tenantId, table.userId),
+  // Un usuario pertenece a una sola empresa: la sesión nunca es ambigua.
+  uniqueIndex('memberships_user_unique').on(table.userId),
+]);
 
 export const sessions = sqliteTable('sessions', {
   id: id(), userId: text('user_id').notNull().references(() => users.id),

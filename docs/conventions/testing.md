@@ -30,8 +30,8 @@ Cada prueba crea una base SQLite nueva aplicando las **migraciones reales** (`te
 | `test_workers.py` | Procesos `--once`, error del motor registrado una sola vez |
 | `test_auth.py` | Acceso sin sesión, inicio y cierre de sesión, bloqueo por intentos, vencimiento de sesión, origen ajeno, permisos por rol, usuarios, contraseñas, registro de actividad sin secretos, comandos de consola |
 
-## API de Cloudflare (Vitest, 11 pruebas)
-En `apps/api/test/`. `users.test.ts` ejecuta el Worker sobre SQLite en memoria (`sqliteD1.ts`, usa `node:sqlite`, Node 22.13 o posterior) con las migraciones reales.
+## API de Cloudflare (Vitest, 17 pruebas)
+En `apps/api/test/`. `users.test.ts` ejecuta el Worker sobre SQLite en memoria (`sqliteD1.ts`, usa `node:sqlite`, Node 22.13 o posterior) con las migraciones reales. Incluye la separación entre empresas: datos, usuarios, pestañas con otra sesión, suspensión y permisos.
 
 ## Frontend (Vitest, 39 pruebas)
 Solo lógica pura, en Node, junto al archivo que prueban (`*.test.ts`):

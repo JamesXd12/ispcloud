@@ -6,7 +6,7 @@
 import * as seed from '@/data/mock';
 import { fileStorage } from '@/lib/fileStorage';
 import { nowIsoMinutes } from '@/lib/format';
-import { ApiError, apiRequest } from '@/api/client';
+import { ApiError, apiRequest, getSessionTenant } from '@/api/client';
 import { settleInvoices } from '@/lib/billing';
 import { mergeChanges } from '@/lib/mergeChanges';
 import { notify } from '@/components/Toast';
@@ -76,9 +76,11 @@ let cloudWriteQueue = Promise.resolve();
 /** Último estado que se sabe guardado en la nube y su versión: base para detectar y combinar cambios ajenos. */
 let synced = data;
 let cloudVersion = 0;
+/** Empresa a la que pertenecen los datos en memoria: se guardan solo en ella. */
+let cloudTenant: string | null = null;
 const MAX_SAVE_ATTEMPTS = 4;
 
-export interface CloudSnapshot { version: number; data: AppData }
+export interface CloudSnapshot { tenantId: string; version: number; data: AppData }
 
 export const getAppData = (): AppData => data;
 export const subscribeToAppData = (listener: () => void): (() => void) => {
@@ -94,16 +96,31 @@ function withCurrentStatuses(next: AppData): AppData {
 
 /** Reemplaza el estado inicial de nube con los datos del tenant autenticado. */
 export function hydrateCloudData(next: CloudSnapshot) {
+  // Respuesta que llegó después de cambiar de empresa en esta pestaña.
+  if (next.tenantId !== getSessionTenant()) return;
+  cloudTenant = next.tenantId;
   data = synced = withCurrentStatuses(next.data);
   cloudVersion = next.version;
   listeners.forEach(listener => listener());
 }
 
+/** Borra de la memoria los datos de la empresa al terminar la sesión. */
+export function clearCloudData() {
+  if (!CLOUD_MODE) return;
+  data = synced = emptyData();
+  cloudVersion = 0;
+  cloudTenant = null;
+  listeners.forEach(listener => listener());
+}
+
+/** Espera los guardados en curso (antes de cerrar sesión). */
+export const flushCloudData = () => cloudWriteQueue;
+
 /** Trae lo que guardaron otras personas. No hace nada si hay cambios propios sin guardar. */
 export function refreshCloudData() {
   if (!CLOUD_MODE) return;
   cloudWriteQueue = cloudWriteQueue.then(async () => {
-    if (data !== synced) return;
+    if (data !== synced || !cloudTenant) return;
     const latest = await apiRequest<CloudSnapshot>('/api/app-data');
     if (data === synced && latest.version !== cloudVersion) hydrateCloudData(latest);
   }).catch(() => { /* Sin conexión se conserva lo que ya está en pantalla; se reintenta luego. */ });
@@ -114,10 +131,13 @@ export function refreshCloudData() {
  * los datos más recientes y reintenta, para que nadie pierda su trabajo.
  */
 async function saveToCloud() {
-  for (let attempt = 1; data !== synced; attempt += 1) {
+  const tenantId = cloudTenant;
+  if (!tenantId) return;
+  for (let attempt = 1; data !== synced && cloudTenant === tenantId; attempt += 1) {
     const sent = data;
     try {
-      const saved = await apiRequest<{ version: number }>('/api/app-data', { method: 'PUT', body: { version: cloudVersion, data: sent } });
+      const saved = await apiRequest<{ version: number }>('/api/app-data', { method: 'PUT', tenantId, body: { version: cloudVersion, data: sent } });
+      if (cloudTenant !== tenantId) return;
       cloudVersion = saved.version;
       synced = sent;
       return;
@@ -129,7 +149,8 @@ async function saveToCloud() {
         listeners.forEach(listener => listener());
       }
       if (caught.status !== 409 || attempt >= MAX_SAVE_ATTEMPTS) throw caught;
-      const latest = await apiRequest<CloudSnapshot>('/api/app-data');
+      const latest = await apiRequest<CloudSnapshot>('/api/app-data', { tenantId });
+      if (cloudTenant !== tenantId) return;
       const merged = mergeChanges(synced, data, latest.data);
       hydrateCloudData(latest);
       data = withCurrentStatuses(merged);
@@ -143,7 +164,7 @@ function commit(next: AppData) {
   data = withCurrentStatuses(next);
   if (CLOUD_MODE) {
     cloudWriteQueue = cloudWriteQueue.then(saveToCloud).catch(caught => {
-      notify(caught instanceof ApiError && (caught.status === 403 || caught.status === 413) ? caught.message : 'No se pudo guardar en la nube. Revisa tu conexión y vuelve a intentar.', 'bad');
+      notify(caught instanceof ApiError && [400, 401, 403, 413].includes(caught.status) ? caught.message : 'No se pudo guardar en la nube. Revisa tu conexión y vuelve a intentar.', 'bad');
     });
   } else {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* La sesión sigue funcionando aunque el navegador no permita guardar. */ }

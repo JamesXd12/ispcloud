@@ -361,6 +361,22 @@ export interface AuthUser {
   active: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** Solo en el usuario de la sesión, en la versión de Cloudflare. */
+  company?: { id: string; name: string };
+  /** Puede crear y suspender empresas; no ve los datos de las demás. */
+  platformAdmin?: boolean;
+}
+
+/** Empresa que usa la plataforma, sin sus registros. */
+export interface Company {
+  id: string;
+  name: string;
+  active: boolean;
+  users: number;
+  ownerEmail: string | null;
+  storageBytes: number;
+  lastLoginAt: string | null;
+  createdAt: string;
 }
 
 export interface UserInput { name: string; email: string; role: Role; active?: boolean; password?: string }
