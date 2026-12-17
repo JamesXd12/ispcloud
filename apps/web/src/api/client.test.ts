@@ -15,24 +15,24 @@ describe('apiRequest', () => {
   it('envía JSON y omite parámetros vacíos de la consulta', async () => {
     const fetchMock = respond(200, [{ id: 1 }]);
     vi.stubGlobal('fetch', fetchMock);
-    await expect(apiRequest('/api/events', { query: { limit: '10', beforeId: undefined, type: '' } })).resolves.toEqual([{ id: 1 }]);
-    expect(fetchMock).toHaveBeenCalledWith('/api/events?limit=10', expect.objectContaining({ method: 'GET', body: undefined }));
+    await expect(apiRequest('/api/customers', { query: { limit: '10', beforeId: undefined, type: '' } })).resolves.toEqual([{ id: 1 }]);
+    expect(fetchMock).toHaveBeenCalledWith('/api/customers?limit=10', expect.objectContaining({ method: 'GET', body: undefined }));
 
     vi.stubGlobal('fetch', respond(201, { ok: true }));
-    await apiRequest('/api/devices', { method: 'POST', body: { name: 'OLT' } });
-    expect(vi.mocked(fetch).mock.calls[0][1]).toMatchObject({ body: '{"name":"OLT"}', headers: { 'Content-Type': 'application/json' } });
+    await apiRequest('/api/customers', { method: 'POST', body: { name: 'Rosa' } });
+    expect(vi.mocked(fetch).mock.calls[0][1]).toMatchObject({ body: '{"name":"Rosa"}', headers: { 'Content-Type': 'application/json' } });
   });
 
   it('204 no intenta leer cuerpo', async () => {
     vi.stubGlobal('fetch', respond(204));
-    await expect(apiRequest('/api/devices/1', { method: 'DELETE' })).resolves.toBeUndefined();
+    await expect(apiRequest('/api/customers/1', { method: 'DELETE' })).resolves.toBeUndefined();
   });
 
   it('errores de validación conservan el mensaje y los campos', async () => {
-    vi.stubGlobal('fetch', respond(422, { detail: 'Revisa los datos.', fields: { ipAddress: 'IP no válida.' } }));
-    const error = await failure(apiRequest('/api/devices', { method: 'POST', body: {} }));
+    vi.stubGlobal('fetch', respond(422, { detail: 'Revisa los datos.', fields: { phone: 'Teléfono no válido.' } }));
+    const error = await failure(apiRequest('/api/customers', { method: 'POST', body: {} }));
     expect(error).toBeInstanceOf(ApiError);
-    expect([error.message, error.status, error.fields, error.unreachable]).toEqual(['Revisa los datos.', 422, { ipAddress: 'IP no válida.' }, false]);
+    expect([error.message, error.status, error.fields, error.unreachable]).toEqual(['Revisa los datos.', 422, { phone: 'Teléfono no válido.' }, false]);
   });
 
   it('servidor apagado: fallo de red o 502/503/504 del proxy', async () => {

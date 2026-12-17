@@ -9,12 +9,11 @@
     "packages/shared-types"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace @isp-cloud/web",
+    "dev": "node scripts/dev.mjs",
     "build": "npm run build --workspace @isp-cloud/web && npm run typecheck --workspace @isp-cloud/api",
     "test": "npm run test --workspace @isp-cloud/web && npm run test --workspace @isp-cloud/api",
-    "dev:api": "npm run dev --workspace @isp-cloud/api",
     "typecheck": "npm run build",
     "db:generate": "npm run generate --workspace @isp-cloud/database",
-    "db:migrate:local": "wrangler d1 migrations apply isp-cloud-dev --local --config apps/api/wrangler.jsonc"
+    "db:migrate:local": "wrangler d1 migrations apply ispcloud --local --config apps/api/wrangler.jsonc"
   }
 }

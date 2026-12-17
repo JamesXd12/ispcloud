@@ -7,12 +7,11 @@ import { Field, formErrorMessage } from '@/components/FormField';
 import { Icon } from '@/components/Icon';
 import { Modal } from '@/components/overlays';
 import { notify } from '@/components/Toast';
-import { Badge, DataTable } from '@/components/ui';
-import { useAuth } from '@/lib/auth';
+import { Badge, DataTable, Panel } from '@/components/ui';
+import { PASSWORD_MIN, useAuth } from '@/lib/auth';
 import { formatUtc } from '@/lib/format';
 import { role } from '@/lib/labels';
-import { PASSWORD_MIN } from '@/lib/runtime';
-import type { AuthUser, Role } from '@/types';
+import type { AuthUser, CompanyEvent, Role } from '@/types';
 
 const ROLES: Role[] = ['lectura', 'operador', 'admin'];
 
@@ -29,9 +28,7 @@ export function UsersSection() {
   return <>
     <div className="section-head">
       <p className="muted small">
-        {import.meta.env.PROD
-          ? <><b>Lectura</b> solo ve. <b>Operador</b> además registra y edita clientes, cobros, tareas y finanzas. <b>Administrador</b> además gestiona usuarios.</>
-          : <><b>Lectura</b> solo ve. <b>Operador</b> además gestiona dispositivos y reintenta avisos. <b>Administrador</b> además configura WhatsApp, destinatarios, plantillas y usuarios.</>}
+        <b>Lectura</b> solo ve. <b>Operador</b> además registra clientes, facturas, pagos y tareas. <b>Administrador</b> además anula pagos y gestiona planes, usuarios y empresa.
       </p>
       <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}><Icon name="plus" size={15} />Agregar usuario</button>
     </div>
@@ -48,8 +45,25 @@ export function UsersSection() {
     ]} />
     {editing && <UserForm user={editing === 'new' ? undefined : editing} isSelf={editing !== 'new' && editing.id === me?.id}
       onClose={() => setEditing(null)} onSaved={() => void reload()} />}
+    <PlatformEvents />
     {resetting && <ResetPasswordForm user={resetting} isSelf={resetting.id === me?.id} onClose={() => setResetting(null)} />}
   </>;
+}
+
+const EVENT_LABEL: Record<CompanyEvent['action'], string> = {
+  created: 'Creó la empresa', suspended: 'Suspendió el acceso', reactivated: 'Reactivó el acceso', password_reset: 'Asignó una contraseña temporal a',
+};
+
+/** Transparencia: lo que hizo el administrador de la plataforma sobre esta empresa. */
+function PlatformEvents() {
+  const { data: events } = useApi(() => usersApi.platformEvents(), []);
+  if (!events?.length) return null;
+  return <Panel title="Acciones de la plataforma en tu empresa" icon="history" className="platform-events">
+    <ul className="nearby-list">{events.map(event => <li key={event.id}>
+      <span>{EVENT_LABEL[event.action]} {event.detail}<small>{event.actorName} · administrador de la plataforma</small></span>
+      <span className="small nowrap">{formatUtc(event.createdAt)}</span>
+    </li>)}</ul>
+  </Panel>;
 }
 
 function UserForm({ user, isSelf, onClose, onSaved }: { user?: AuthUser; isSelf: boolean; onClose: () => void; onSaved: () => void }) {

@@ -1,22 +1,16 @@
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import type { HealthResponse } from '@isp-cloud/shared-types';
+import { fieldError, isUniqueError, jsonError, mapRole, sameOrigin, type AppContext, type AppEnv, type Identity } from './http';
+import { resources } from './resources';
+
+export type { Env } from './http';
 
 const SESSION_COOKIE = '__Host-isp_session';
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 // Máximo que admite PBKDF2 en Workers: por encima, deriveBits falla en producción (workerd local no lo aplica).
 const PASSWORD_ITERATIONS = 100_000;
-const APP_DATA_KEYS = ['customers', 'services', 'invoices', 'payments', 'plans', 'tasks', 'cutEvents', 'networkDevices', 'expenses', 'cashClosures', 'customerNotes', 'attachments', 'customerActivity'];
 
-export interface Env {
-  DB: D1Database;
-  ASSETS: Fetcher;
-}
-
-interface Identity { userId: string; tenantId: string; sessionId: string; user: Record<string, unknown>; role: string; platformAdmin: boolean }
-const app = new Hono<{ Bindings: Env; Variables: { identity: Identity } }>();
-type AppContext = Context<{ Bindings: Env; Variables: { identity: Identity } }>;
-const jsonError = (context: AppContext, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500, detail: string) => context.json({ detail }, status);
-const fieldError = (context: AppContext, status: 400 | 409, detail: string, fields: Record<string, string>) => context.json({ detail, fields }, status);
+const app = new Hono<AppEnv>();
 
 function base64(bytes: Uint8Array) { return btoa(String.fromCharCode(...bytes)); }
 function base64Url(bytes: Uint8Array) { return base64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -53,10 +47,6 @@ async function verifyPassword(password: string, stored: string | null) {
   return equalBytes(new Uint8Array(bits), fromBase64(hashText));
 }
 
-function mapRole(role: string): 'admin' | 'operador' | 'lectura' {
-  return role === 'owner' || role === 'admin' ? 'admin' : role === 'operator' ? 'operador' : 'lectura';
-}
-
 const STORED_ROLES = { admin: 'admin', operador: 'operator', lectura: 'viewer' } as const;
 const PASSWORD_HINT = 'Usa entre 12 y 128 caracteres.';
 const validPassword = (value: unknown): value is string => typeof value === 'string' && value.length >= 12 && value.length <= 128;
@@ -73,6 +63,7 @@ function toAuthUser(row: Record<string, unknown>) {
 /** Usuario de la sesión: además de sus datos, la empresa a la que pertenece. */
 const toSessionUser = (row: Record<string, unknown>) => ({
   ...toAuthUser(row), company: { id: String(row.tenant_id), name: String(row.tenant_name) }, platformAdmin: Number(row.platform_admin) === 1,
+  mustChangePassword: Number(row.must_change_password) === 1,
 });
 
 const companySlug = (name: string) => `${name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'isp'}-${crypto.randomUUID().slice(0, 8)}`;
@@ -89,11 +80,6 @@ function cookieValue(cookie: string | undefined, name: string) {
   return cookie?.split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
 
-function sameOrigin(context: AppContext) {
-  const origin = context.req.header('Origin');
-  return Boolean(origin && origin === new URL(context.req.url).origin);
-}
-
 async function createSession(context: AppContext, userId: string) {
   const token = randomToken();
   const now = Math.floor(Date.now() / 1000);
@@ -102,11 +88,6 @@ async function createSession(context: AppContext, userId: string) {
     .bind(sessionId, userId, await sha256(token), now + SESSION_SECONDS, now).run();
   setSessionCookie(context, token);
 }
-
-const emptyAppData = {
-  customers: [], services: [], invoices: [], payments: [], plans: [], tasks: [], cutEvents: [], networkDevices: [],
-  expenses: [], cashClosures: [], customerNotes: [], attachments: [], customerActivity: [],
-};
 
 app.get('/api/health', async (context) => {
   try {
@@ -160,9 +141,6 @@ app.post('/api/auth/setup', async (context) => {
       context.env.DB.prepare(`INSERT INTO memberships (id, tenant_id, user_id, role, created_at)
         SELECT ?, ?, ?, 'owner', ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
           AND EXISTS (SELECT 1 FROM tenants WHERE id = ?)`).bind(membershipId, tenantId, userId, now, userId, tenantId),
-      context.env.DB.prepare(`INSERT INTO tenant_app_data (tenant_id, payload, updated_at)
-        SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM memberships WHERE tenant_id = ? AND user_id = ?)`)
-        .bind(tenantId, JSON.stringify(emptyAppData), now, tenantId, userId),
     ]);
     if (Number(results[0]?.meta.changes ?? 0) !== 1) {
       return jsonError(context, 401, 'El código ya se usó o venció. Solicita uno nuevo e inténtalo otra vez.');
@@ -182,7 +160,7 @@ app.post('/api/auth/login', async (context) => {
   const now = Math.floor(Date.now() / 1000);
   const attempt = await context.env.DB.prepare('SELECT attempts, locked_until FROM login_attempts WHERE email = ?').bind(email).first<{ attempts: number; locked_until: number | null }>();
   if (Number(attempt?.locked_until ?? 0) > now) return jsonError(context, 429, 'Demasiados intentos. Espera 15 minutos y vuelve a intentar.');
-  const row = await context.env.DB.prepare(`SELECT users.id AS user_id, users.name, users.email, users.password_hash, users.created_at, users.platform_admin,
+  const row = await context.env.DB.prepare(`SELECT users.id AS user_id, users.name, users.email, users.password_hash, users.created_at, users.platform_admin, users.must_change_password,
       memberships.role, memberships.active, tenants.id AS tenant_id, tenants.name AS tenant_name, tenants.status AS tenant_status
     FROM users JOIN memberships ON memberships.user_id = users.id
     JOIN tenants ON tenants.id = memberships.tenant_id WHERE users.email = ? LIMIT 1`).bind(email).first<Record<string, unknown>>();
@@ -210,7 +188,7 @@ app.use('/api/*', async (context, next) => {
   const rawToken = cookieValue(context.req.header('Cookie'), SESSION_COOKIE);
   if (!rawToken) return jsonError(context, 401, 'Inicia sesión para continuar.');
   const now = Math.floor(Date.now() / 1000);
-  const row = await context.env.DB.prepare(`SELECT sessions.id AS session_id, users.id AS user_id, users.name, users.email, users.created_at, users.last_login_at, users.platform_admin,
+  const row = await context.env.DB.prepare(`SELECT sessions.id AS session_id, users.id AS user_id, users.name, users.email, users.created_at, users.last_login_at, users.platform_admin, users.must_change_password,
       memberships.role, memberships.active, tenants.id AS tenant_id, tenants.name AS tenant_name, tenants.status AS tenant_status
     FROM sessions JOIN users ON users.id = sessions.user_id
     JOIN memberships ON memberships.user_id = users.id JOIN tenants ON tenants.id = memberships.tenant_id
@@ -220,6 +198,10 @@ app.use('/api/*', async (context, next) => {
   const expectedTenant = context.req.header('X-Tenant-Id');
   if (expectedTenant && expectedTenant !== row.tenant_id) {
     return jsonError(context, 401, 'En este navegador se inició sesión con otra empresa. Vuelve a entrar para continuar.');
+  }
+  // Con una contraseña puesta por la plataforma solo se puede ver la propia sesión, cambiarla o salir.
+  if (Number(row.must_change_password) === 1 && !['/api/auth/me', '/api/auth/password', '/api/auth/logout'].includes(context.req.path)) {
+    return jsonError(context, 403, 'Cambia tu contraseña para continuar.');
   }
   const identity: Identity = { platformAdmin: Number(row.platform_admin) === 1, userId: String(row.user_id), tenantId: String(row.tenant_id), sessionId: String(row.session_id), role: String(row.role), user: toSessionUser(row) };
   context.set('identity', identity);
@@ -241,6 +223,7 @@ app.post('/api/auth/password', async (context) => {
   const currentPassword = body?.currentPassword ?? '';
   const newPassword = body?.newPassword ?? '';
   if (!validPassword(newPassword)) return fieldError(context, 400, 'La nueva contraseña debe tener entre 12 y 128 caracteres.', { newPassword: PASSWORD_HINT });
+  if (newPassword === currentPassword) return fieldError(context, 400, 'La nueva contraseña debe ser distinta de la actual.', { newPassword: 'Usa una distinta de la actual.' });
   const identity = context.get('identity');
   const user = await context.env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(identity.userId).first<{ password_hash: string }>();
   if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
@@ -248,7 +231,7 @@ app.post('/api/auth/password', async (context) => {
     return fieldError(context, 400, 'La contraseña actual es incorrecta.', { currentPassword: 'No coincide.' });
   }
   await context.env.DB.batch([
-    context.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(newPassword), identity.userId),
+    context.env.DB.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').bind(await hashPassword(newPassword), identity.userId),
     context.env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').bind(identity.userId, identity.sessionId),
   ]);
   return context.body(null, 204);
@@ -279,8 +262,6 @@ const ACTOR_IS_ADMIN = `EXISTS (SELECT 1 FROM memberships AS actor WHERE actor.t
 const isProtected = (user: Record<string, unknown>, identity: Identity) => Number(user.platform_admin) === 1 && user.user_id !== identity.userId;
 const PROTECTED_USER = 'Esta cuenta administra la plataforma: solo esa persona puede cambiarla.';
 
-const isUniqueError = (error: unknown) => String(error).includes('UNIQUE constraint failed');
-
 function readUserInput(body: Record<string, unknown> | null) {
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -291,6 +272,13 @@ function readUserInput(body: Record<string, unknown> | null) {
   if (!role) fields.role = 'Elige un rol.';
   return { name, email, role, fields };
 }
+
+/** Lo que hizo el administrador de la plataforma sobre esta empresa. */
+app.get('/api/users/platform-events', async (context) => {
+  const { results } = await context.env.DB.prepare(`SELECT id, action, actor_name, detail, created_at FROM company_events
+    WHERE tenant_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 20`).bind(context.get('identity').tenantId).all<Record<string, unknown>>();
+  return context.json(results.map(row => ({ id: row.id, action: row.action, actorName: row.actor_name, detail: row.detail, createdAt: new Date(Number(row.created_at) * 1000).toISOString() })));
+});
 
 app.get('/api/users', async (context) => {
   const { results } = await context.env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users JOIN memberships ON memberships.user_id = users.id
@@ -384,17 +372,28 @@ app.use('/api/platform/*', async (context, next) => {
   return next();
 });
 
+type CompanyAction = 'created' | 'suspended' | 'reactivated' | 'password_reset';
+
+/** Deja constancia de una acción de la plataforma; va en la misma operación que el cambio. */
+const companyEvent = (context: AppContext, tenantId: string, action: CompanyAction, detail: string | null = null) =>
+  context.env.DB.prepare('INSERT INTO company_events (id, tenant_id, action, actor_name, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(crypto.randomUUID(), tenantId, action, context.get('identity').user.name, detail, Math.floor(Date.now() / 1000));
+
+/** Administrador principal de una empresa: el dueño o, si ya no está activo, su administrador más antiguo. */
+const MAIN_ADMIN = `SELECT users.id, users.name, users.email FROM users JOIN memberships ON memberships.user_id = users.id
+  WHERE memberships.tenant_id = tenants.id AND memberships.active = 1 AND memberships.role IN ('owner', 'admin')
+  ORDER BY memberships.role = 'owner' DESC, memberships.created_at LIMIT 1`;
+
 /** Datos de la cuenta de cada empresa. Nunca incluye sus clientes, cobros ni otros registros. */
 const COMPANY_QUERY = `SELECT tenants.id, tenants.name, tenants.status, tenants.created_at,
     (SELECT COUNT(*) FROM memberships WHERE memberships.tenant_id = tenants.id AND memberships.active = 1) AS users,
-    (SELECT users.email FROM users JOIN memberships ON memberships.user_id = users.id WHERE memberships.tenant_id = tenants.id AND memberships.role = 'owner' LIMIT 1) AS owner_email,
-    (SELECT MAX(users.last_login_at) FROM users JOIN memberships ON memberships.user_id = users.id WHERE memberships.tenant_id = tenants.id) AS last_login_at,
-    (SELECT length(CAST(payload AS BLOB)) FROM tenant_app_data WHERE tenant_app_data.tenant_id = tenants.id) AS bytes
+    (SELECT email FROM (${MAIN_ADMIN})) AS admin_email,
+    (SELECT MAX(users.last_login_at) FROM users JOIN memberships ON memberships.user_id = users.id WHERE memberships.tenant_id = tenants.id) AS last_login_at
   FROM tenants`;
 
 const toCompany = (row: Record<string, unknown>) => ({
-  id: String(row.id), name: String(row.name), active: row.status === 'active', users: Number(row.users), ownerEmail: row.owner_email ? String(row.owner_email) : null,
-  storageBytes: Number(row.bytes ?? 0), lastLoginAt: row.last_login_at ? new Date(Number(row.last_login_at) * 1000).toISOString() : null,
+  id: String(row.id), name: String(row.name), active: row.status === 'active', users: Number(row.users), adminEmail: row.admin_email ? String(row.admin_email) : null,
+  lastLoginAt: row.last_login_at ? new Date(Number(row.last_login_at) * 1000).toISOString() : null,
   createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
 });
 
@@ -427,9 +426,9 @@ app.post('/api/platform/companies', async (context) => {
   try {
     await DB.batch([
       DB.prepare("INSERT INTO tenants (id, name, slug, status, created_at) VALUES (?, ?, ?, 'active', ?)").bind(tenantId, companyName, companySlug(companyName), now),
-      DB.prepare('INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)').bind(userId, admin.email, admin.name, passwordHash, now),
+      DB.prepare('INSERT INTO users (id, email, name, password_hash, created_at, must_change_password) VALUES (?, ?, ?, ?, ?, 1)').bind(userId, admin.email, admin.name, passwordHash, now),
       DB.prepare("INSERT INTO memberships (id, tenant_id, user_id, role, created_at) VALUES (?, ?, ?, 'owner', ?)").bind(crypto.randomUUID(), tenantId, userId, now),
-      DB.prepare('INSERT INTO tenant_app_data (tenant_id, payload, updated_at) VALUES (?, ?, ?)').bind(tenantId, JSON.stringify(emptyAppData), now),
+      companyEvent(context, tenantId, 'created'),
     ]);
   } catch (error) {
     if (isUniqueError(error)) return fieldError(context, 409, 'Ya existe un usuario con ese correo.', { email: 'Correo ya registrado.' });
@@ -447,51 +446,39 @@ app.put('/api/platform/companies/:id', async (context) => {
   if (Object.keys(fields).length) return fieldError(context, 400, 'Revisa los datos de la empresa.', fields);
   const id = context.req.param('id');
   if (!active && id === context.get('identity').tenantId) return jsonError(context, 409, 'No puedes suspender tu propia empresa.');
-  if (!(await findCompany(context, id))) return jsonError(context, 404, 'Empresa no encontrada.');
+  const current = await findCompany(context, id);
+  if (!current) return jsonError(context, 404, 'Empresa no encontrada.');
   const { DB } = context.env;
   const statements = [DB.prepare('UPDATE tenants SET name = ?, status = ? WHERE id = ?').bind(companyName, active ? 'active' : 'suspended', id)];
   if (!active) statements.push(DB.prepare('DELETE FROM sessions WHERE user_id IN (SELECT user_id FROM memberships WHERE tenant_id = ?)').bind(id));
+  if (active !== (current.status === 'active')) statements.push(companyEvent(context, id, active ? 'reactivated' : 'suspended'));
   await DB.batch(statements);
   return context.json(toCompany((await findCompany(context, id))!));
 });
 
-app.get('/api/monitoring/status', (context) => context.json({ running: false, lastCycleAt: null, startedAt: null, intervalSeconds: null, devicesChecked: 0, cycleDurationMs: null, probeMethod: null, lastError: null }));
-app.get('/api/monitoring/overview', (context) => context.json({ overall: 'unknown', monitored: 0, online: 0, degraded: 0, offline: 0, unknown: 0, availability24h: null, avgLatencyMs: null, avgLossPct: null, alerts: [], recentEvents: [] }));
-app.get('/api/monitoring/states', (context) => context.json([]));
-app.get('/api/events', (context) => context.json([]));
-
-app.get('/api/app-data', async (context) => {
-  const { tenantId } = context.get('identity');
-  const row = await context.env.DB.prepare('SELECT payload, version FROM tenant_app_data WHERE tenant_id = ?').bind(tenantId).first<{ payload: string; version: number }>();
-  if (!row) return context.json({ tenantId, version: 0, data: emptyAppData });
-  try { return context.json({ tenantId, version: Number(row.version), data: JSON.parse(row.payload) }); }
-  catch { return jsonError(context, 500, 'Los datos de esta empresa no se pudieron leer.'); }
+/**
+ * Contraseña temporal para el administrador principal de una empresa que perdió el acceso.
+ * Cierra sus sesiones, lo obliga a cambiarla al entrar y queda registrado a la vista de la empresa.
+ */
+app.post('/api/platform/companies/:id/password', async (context) => {
+  const body = await context.req.json<{ password?: unknown }>().catch(() => null);
+  const password = body?.password;
+  if (!validPassword(password)) return fieldError(context, 400, 'Revisa la contraseña.', { password: PASSWORD_HINT });
+  const id = context.req.param('id');
+  if (id === context.get('identity').tenantId) return jsonError(context, 409, 'Para tu empresa usa Configuración → Usuarios o Mi cuenta.');
+  const { DB } = context.env;
+  const admin = await DB.prepare(`SELECT main.* FROM tenants JOIN users AS main ON main.id = (SELECT id FROM (${MAIN_ADMIN})) WHERE tenants.id = ?`).bind(id).first<Record<string, unknown>>();
+  if (!admin) return jsonError(context, 404, 'No se encontró un administrador activo en esa empresa.');
+  await DB.batch([
+    DB.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?').bind(await hashPassword(password), admin.id),
+    DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(admin.id),
+    DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(admin.email),
+    companyEvent(context, id, 'password_reset', String(admin.email)),
+  ]);
+  return context.body(null, 204);
 });
 
-app.put('/api/app-data', async (context) => {
-  if (!sameOrigin(context)) return jsonError(context, 403, 'Origen no permitido.');
-  const identity = context.get('identity');
-  // Obligatorio al guardar: el navegador declara de qué empresa son los datos (se compara arriba con la sesión).
-  if (!context.req.header('X-Tenant-Id')) return jsonError(context, 400, 'Recarga la página para usar la versión actual del panel.');
-  if (identity.role === 'viewer') return jsonError(context, 403, 'Tu rol no permite guardar cambios.');
-  if (Number(context.req.header('Content-Length') ?? 0) > 900_000) return jsonError(context, 413, 'Los datos exceden el límite de almacenamiento inicial.');
-  const request = await context.req.json<{ version?: unknown; data?: Record<string, unknown> }>().catch(() => null);
-  const body = request?.data;
-  const version = request?.version;
-  if (!Number.isInteger(version) || !body || typeof body !== 'object' || !APP_DATA_KEYS.every(key => Array.isArray(body[key])) || Object.keys(body).some(key => !APP_DATA_KEYS.includes(key))) {
-    return jsonError(context, 400, 'El formato de datos no es válido.');
-  }
-  const payload = JSON.stringify(body);
-  if (new TextEncoder().encode(payload).byteLength > 800_000) return jsonError(context, 413, 'Los datos exceden el límite de almacenamiento inicial.');
-  const now = Math.floor(Date.now() / 1000);
-  // Solo guarda si nadie cambió los datos desde que este navegador los leyó; si no, el panel combina y reintenta.
-  const nextVersion = Number(version) + 1;
-  const result = await context.env.DB.prepare(`INSERT INTO tenant_app_data (tenant_id, payload, updated_at, version) VALUES (?, ?, ?, ?)
-    ON CONFLICT(tenant_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at, version = excluded.version
-    WHERE tenant_app_data.version = ?`).bind(identity.tenantId, payload, now, nextVersion, version).run();
-  if (Number(result.meta.changes) !== 1) return jsonError(context, 409, 'Otra persona guardó cambios antes que tú.');
-  return context.json({ version: nextVersion });
-});
+app.route('/api', resources);
 
 app.all('/api/*', (context) => jsonError(context, 404, 'Ruta no encontrada.'));
 app.notFound((context) => context.req.path.startsWith('/api/')

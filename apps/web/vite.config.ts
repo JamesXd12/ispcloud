@@ -5,7 +5,6 @@ import { loadEnv } from 'vite';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('../..', import.meta.url)), '');
-  const backendEnabled = env.VITE_USE_BACKEND === 'true';
   const apiTarget = env.VITE_API_TARGET || 'http://127.0.0.1:8787';
   return {
     envDir: fileURLToPath(new URL('../..', import.meta.url)),
@@ -14,12 +13,13 @@ export default defineConfig(({ mode }) => {
     // Pruebas del frontend: solo lógica en src/ (entorno Node, sin navegador).
     test: { include: ['src/**/*.test.ts'] },
     server: {
-      // El backend es opcional. Por defecto `npm run dev` funciona solo con el navegador.
+      // `npm run dev` inicia también el Worker local en el puerto 8787.
       watch: { ignored: ['**/backend/**', '**/dist/**'] },
-      ...(backendEnabled ? { proxy: {
+      proxy: {
         '/api': {
           target: apiTarget,
-          changeOrigin: true,
+          // Conserva el Host del navegador: la API compara el origen al guardar.
+          changeOrigin: false,
           configure: proxy => proxy.on('error', (_error, _request, response) => {
             if ('writeHead' in response && !response.headersSent) {
               response.writeHead(503, { 'Content-Type': 'application/json' });
@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
             }
           }),
         },
-      } } : {}),
+      },
     },
   };
 });

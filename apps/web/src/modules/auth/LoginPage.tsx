@@ -73,7 +73,7 @@ export default function LoginPage() {
         <div className="brand auth-brand"><span className="brand-mark"><Icon name="logo" size={20} /></span><span>ISP Cloud</span></div>
         {setupError?.unreachable ? <>
           <h1>Servidor no disponible</h1>
-          <p className="muted">No se pudo conectar con el servidor de ISP Cloud. Revisa que el backend esté en marcha.</p>
+          <p className="muted">No se pudo conectar con el servidor de ISP Cloud. Revisa tu conexión e inténtalo otra vez.</p>
           <button className="btn btn-secondary" onClick={() => void reload()}><Icon name="refresh" size={15} />Reintentar</button>
         </> : setup?.setupRequired ? <>
           <h1>Configura tu empresa</h1>

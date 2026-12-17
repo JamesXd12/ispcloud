@@ -1,4 +1,6 @@
-# Backend de ISP Cloud
+# Backend de ISP Cloud (archivado)
+
+> Archivado desde la Beta 0.1: el panel usa el Worker de `apps/api` y ya no se conecta a este backend. Se conserva por el motor de monitoreo y los avisos de WhatsApp, que podrían retomarse. Las rutas `docs/modules/` que se citan aquí están en `backend/docs/`.
 
 API REST en Python (FastAPI + SQLAlchemy + Alembic). Guarda el inventario de dispositivos en una base de datos real: SQLite en desarrollo y PostgreSQL en producción.
 

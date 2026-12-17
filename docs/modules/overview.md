@@ -1,10 +1,8 @@
-# Resumen operativo (Administración ISP)
-Ruta `/admin/operacion`. Archivo `modules/admin/overview/AdminOverviewPage.tsx`. Antes era el inicio del panel (`/admin`); desde la reorientación a monitoreo el inicio es Estado de la red (`docs/modules/monitoring.md`).
+# Resumen
+Ruta `/admin` (`modules/admin/overview/OverviewPage.tsx`). API: `GET /api/dashboard`.
 
-- **Primeros pasos** (`FirstSteps`): guía para una empresa nueva (planes, clientes, conexiones, facturas). Cada paso se marca con los datos guardados y el panel desaparece al completarlos.
-- Aviso "Para hoy": pendientes de corte, clientes que llegan hoy a su fecha límite, tareas atrasadas y por hacer.
-- Franja de indicadores: clientes totales, activos y suspendidos, con barra de distribución por estado. Deuda y cortes se consultan en sus pantallas operativas.
-- Agenda de hoy: tareas del día y atrasadas, con progreso y check para completar.
-- Pendientes de corte: los 5 más atrasados con acción Suspender.
-- Actividad reciente: últimas suspensiones, reconexiones y pagos.
-- Accesos rápidos: nuevo cliente y nueva tarea.
+- **Indicadores:** clientes activos y cortados, cobrado hoy y este mes, facturas vencidas (cantidad y saldo) y tareas sin completar. Cada uno abre su lista.
+- **Deben hace más tiempo:** los primeros morosos, con «Cobrar». **Próximas tareas:** se inician y completan ahí mismo.
+- **Primeros pasos:** plan → cliente → facturas. Desaparece al generar la primera factura.
+
+Los números se calculan en la base en cada consulta. «Hoy» y «este mes» usan la hora de Ecuador (`America/Guayaquil`).

@@ -1,32 +1,37 @@
 import { useState } from 'react';
+import { tasksApi } from '@/api/resources';
+import { useApi } from '@/api/useApi';
 import { Icon } from '@/components/Icon';
-import { TaskBoard } from '@/components/TaskBoard';
-import { PageHeader } from '@/components/ui';
+import { LoadState } from '@/components/LoadState';
+import { TaskForm, TaskList } from '@/components/TaskList';
+import { EmptyState, PageHeader, Segmented } from '@/components/ui';
 import { localDateInput } from '@/lib/format';
-import { useAppData } from '@/lib/useAppData';
+import type { Task } from '@/types';
+
+type View = 'abiertas' | 'completada';
+
+const groupsOf = (tasks: Task[], today: string) => [
+  { title: 'Atrasadas', tasks: tasks.filter(task => task.dueDate < today) },
+  { title: 'Hoy', tasks: tasks.filter(task => task.dueDate === today) },
+  { title: 'Próximas', tasks: tasks.filter(task => task.dueDate > today) },
+].filter(group => group.tasks.length);
 
 export default function TasksPage() {
-  const { tasks } = useAppData();
-  const [view, setView] = useState<'lista' | 'tablero'>(() => (localStorage.getItem('isp-cloud-task-view') as 'lista' | 'tablero' | null) ?? 'lista');
-  const today = localDateInput();
-  const todayTasks = tasks.filter(task => task.dueDate === today);
-  const summary = [
-    { label: 'Para hoy', value: todayTasks.filter(task => task.status !== 'completada').length },
-    { label: 'En proceso', value: tasks.filter(task => task.status === 'en_progreso').length },
-    { label: 'Atrasadas', value: tasks.filter(task => task.status !== 'completada' && task.dueDate < today).length, tone: 'bad' },
-    { label: 'Completadas hoy', value: todayTasks.filter(task => task.status === 'completada').length, tone: 'ok' },
-  ];
-  function changeView(next: 'lista' | 'tablero') { setView(next); localStorage.setItem('isp-cloud-task-view', next); }
+  const [view, setView] = useState<View>('abiertas');
+  const [creating, setCreating] = useState(false);
+  const { data, error, reload } = useApi(async () => ({ view, tasks: await tasksApi.list(view) }), [view], { refreshMs: 60_000 });
+  const tasks = data?.view === view ? data.tasks : null;
 
   return <>
-    <PageHeader title="Tareas" note="Asigna y sigue el trabajo del equipo; las suspensiones y reconexiones se gestionan en Cortes."
-      actions={<div className="view-toggle" role="group" aria-label="Vista">
-        <button className={view === 'lista' ? 'active' : ''} aria-pressed={view === 'lista'} onClick={() => changeView('lista')}><Icon name="list" size={16} />Lista</button>
-        <button className={view === 'tablero' ? 'active' : ''} aria-pressed={view === 'tablero'} onClick={() => changeView('tablero')}><Icon name="columns" size={16} />Tablero</button>
-      </div>} />
-    <div className="inline-stats">
-      {summary.map(item => <div key={item.label} className={item.tone && item.value ? `tone-${item.tone}` : ''}><b>{item.value}</b><span>{item.label}</span></div>)}
-    </div>
-    <TaskBoard view={view} />
+    <PageHeader title="Tareas" note="Instalaciones, soportes y pendientes del equipo." actions={<button data-write className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />Nueva tarea</button>} />
+    <Segmented label="Estado de las tareas" value={view} onChange={setView} options={[{ value: 'abiertas', label: 'Por hacer' }, { value: 'completada', label: 'Completadas' }]} />
+    {!tasks ? <LoadState error={error} onRetry={reload} />
+      : !tasks.length ? <EmptyState icon="calendar" title={view === 'abiertas' ? 'No hay tareas por hacer' : 'Aún no hay tareas completadas'} />
+        : view === 'completada' ? <div className="list-card"><TaskList tasks={tasks} onChanged={() => void reload()} /></div>
+          : groupsOf(tasks, localDateInput()).map(group => <section key={group.title} className="task-group">
+            <h2>{group.title}<span>{group.tasks.length}</span></h2>
+            <div className="list-card"><TaskList tasks={group.tasks} onChanged={() => void reload()} /></div>
+          </section>)}
+    {creating && <TaskForm onClose={() => setCreating(false)} onSaved={() => { setView('abiertas'); void reload(); }} />}
   </>;
 }

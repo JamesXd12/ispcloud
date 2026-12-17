@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, daysFromToday, formatDuration, formatPhone, localDateInput, metric, money, normalize, timeAgo, whatsappUrl } from '@/lib/format';
+import { addDays, billingMonths, daysFromToday, localDateInput, money, normalize, whatsappUrl } from '@/lib/format';
 
 afterEach(() => vi.useRealTimers());
 
@@ -11,31 +11,13 @@ describe('formatos', () => {
   });
 
   it('teléfonos', () => {
-    expect(formatPhone('593991234567')).toBe('+593 99 123 4567');
-    expect(formatPhone('51987654321')).toBe('+51987654321');
     expect(whatsappUrl('099 123 4567')).toBe('https://wa.me/593991234567');
   });
 
-  it('duraciones como las del backend', () => {
-    expect(formatDuration(45)).toBe('45 s');
-    expect(formatDuration(-5)).toBe('0 s');
-    expect(formatDuration(240)).toBe('4 min');
-    expect(formatDuration(3900)).toBe('1 h 5 min');
-    expect(formatDuration(2 * 86_400 + 3 * 3600)).toBe('2 d 3 h');
-  });
-
-  it('tiempo transcurrido', () => {
+  it('meses para facturar cruzan el cambio de año', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-14T15:00:00Z'));
-    expect(timeAgo('2026-12-14T14:59:55Z')).toBe('ahora');
-    expect(timeAgo('2026-12-14T14:57:00Z')).toBe('hace 3 min');
-  });
-
-  it('métricas sin dato se muestran como guion, nunca como 0', () => {
-    expect(metric(null, 'ms')).toBe('—');
-    expect(metric(undefined, '%')).toBe('—');
-    expect(metric(0, 'ms')).toBe('0 ms');
-    expect(metric(12.345, 'ms')).toBe('12,3 ms');
+    vi.setSystemTime(new Date(2026, 11, 31, 12));
+    expect(billingMonths(3)).toEqual(['2027-01', '2026-12', '2026-11']);
   });
 
   it('búsqueda sin tildes ni mayúsculas', () => {

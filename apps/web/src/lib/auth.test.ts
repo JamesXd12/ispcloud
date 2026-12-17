@@ -3,7 +3,7 @@ import { ROLE_LEVEL, safeNext } from '@/lib/auth';
 
 describe('safeNext', () => {
   it('acepta rutas del panel', () => {
-    expect(safeNext('/admin/dispositivos?tipo=olt')).toBe('/admin/dispositivos?tipo=olt');
+    expect(safeNext('/admin/clientes?ver=deuda')).toBe('/admin/clientes?ver=deuda');
   });
   it('rechaza destinos externos o fuera del panel', () => {
     for (const next of [null, '', '/', '//evil.test/admin', 'https://evil.test/admin', '/login', 'javascript:alert(1)']) {

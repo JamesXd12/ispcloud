@@ -8,10 +8,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authApi } from '@/api/auth';
 import { ApiError, SESSION_EXPIRED_EVENT, setSessionTenant } from '@/api/client';
-import { clearCloudData, flushCloudData, setCurrentUser } from '@/lib/repository';
-import { LOCAL_DEMO_MODE } from '@/lib/runtime';
 import type { AuthUser, Role } from '@/types';
 
+/** Mínimo que exige la API al crear o cambiar una contraseña. */
+export const PASSWORD_MIN = 12;
 export const ROLE_LEVEL: Record<Role, number> = { lectura: 1, operador: 2, admin: 3 };
 
 type AuthStatus = 'loading' | 'anonymous' | 'authenticated' | 'unreachable';
@@ -30,13 +30,10 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const LOCAL_USER: AuthUser = { id: 'local-admin', name: 'Administrador local', email: 'local@isp-cloud.test', role: 'admin', active: true, lastLoginAt: null, createdAt: new Date().toISOString() };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>(LOCAL_DEMO_MODE ? 'authenticated' : 'loading');
-  const [user, setUserState] = useState<AuthUser | null>(LOCAL_DEMO_MODE ? LOCAL_USER : null);
-
-  useEffect(() => { if (user && !LOCAL_DEMO_MODE) setCurrentUser(user.name, user.role !== 'lectura'); }, [user]);
+  const [status, setStatus] = useState<AuthStatus>('loading');
+  const [user, setUserState] = useState<AuthUser | null>(null);
 
   /** Fija la empresa antes de cualquier otra petición. */
   const startSession = useCallback((signedIn: AuthUser) => {
@@ -45,16 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
-  /** Al salir no queda en memoria nada de la empresa anterior. */
   const endSession = useCallback((next: AuthStatus) => {
     setSessionTenant(null);
-    clearCloudData();
     setUserState(null);
     setStatus(next);
   }, []);
 
   const refresh = useCallback(async () => {
-    if (LOCAL_DEMO_MODE) { setUserState(LOCAL_USER); setStatus('authenticated'); return; }
     setStatus('loading');
     setSessionTenant(null);
     try {
@@ -64,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [startSession, endSession]);
 
-  useEffect(() => { if (!LOCAL_DEMO_MODE) void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
     const expired = () => endSession('anonymous');
@@ -73,15 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [endSession]);
 
   const login = useCallback(async (email: string, password: string) => {
-    if (LOCAL_DEMO_MODE) { setUserState(LOCAL_USER); setStatus('authenticated'); return LOCAL_USER; }
     const signedIn = await authApi.login(email, password);
     startSession(signedIn);
     return signedIn;
   }, [startSession]);
 
   const logout = useCallback(async () => {
-    if (LOCAL_DEMO_MODE) return;
-    await flushCloudData();
     try { await authApi.logout(); } finally { endSession('anonymous'); }
   }, [endSession]);
 

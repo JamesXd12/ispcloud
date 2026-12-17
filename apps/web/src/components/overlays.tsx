@@ -51,19 +51,3 @@ export function ConfirmDialog({ title, text, confirmLabel = 'Eliminar', onConfir
     </footer>
   </Modal>;
 }
-
-/** Panel lateral para ver detalles sin salir del listado. */
-export function Drawer({ title, header, onClose, children, footer }: { title: string; header?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  const ref = useRef<HTMLElement>(null);
-  useFocusTrap(ref, onClose);
-  return <div className="overlay drawer-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <aside ref={ref} className="drawer" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
-      <header className="drawer-header">
-        {header ?? <h2>{title}</h2>}
-        <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Cerrar panel"><Icon name="x" /></button>
-      </header>
-      <div className="drawer-body">{children}</div>
-      {footer && <footer className="drawer-footer">{footer}</footer>}
-    </aside>
-  </div>;
-}

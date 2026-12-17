@@ -118,6 +118,15 @@ export function SearchInput({ value, onChange, placeholder, label }: { value: st
   </label>;
 }
 
+/** Lista que muestra los primeros registros y crece a pedido. */
+export function LimitedList<T>({ rows, render, step = 50 }: { rows: T[]; render: (row: T) => ReactNode; step?: number }) {
+  const [limit, setLimit] = useState(step);
+  return <div className="list-card">
+    <ul className="record-list">{rows.slice(0, limit).map(render)}</ul>
+    {rows.length > limit && <button className="btn btn-ghost show-more" onClick={() => setLimit(current => current + step)}>Mostrar más ({rows.length - limit})</button>}
+  </div>;
+}
+
 /** Lista de definición compacta para fichas y paneles laterales. */
 export function InfoList({ items }: { items: [label: string, value: ReactNode][] }) {
   return <dl className="info-list">{items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;

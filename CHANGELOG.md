@@ -1,5 +1,22 @@
 # Changelog
 
+## Beta 0.1
+Panel reducido a lo que necesita un ISP que empieza.
+- **Cinco secciones:** Resumen, Clientes, Cobranza, Tareas y Configuración. En el celular, barra inferior y listas en tarjetas.
+- **Datos en tablas:** `plans`, `customers`, `invoices`, `payments` y `tasks` en lugar de un JSON por empresa. Sin límite de 800 KB ni conflictos al guardar a la vez. La migración D1 `0006_core_isp` copia los datos existentes y conserva el JSON como archivo.
+- **API por recurso:** `/api/dashboard`, `/api/customers`, `/api/invoices`, `/api/payments`, `/api/tasks`, `/api/plans` y `/api/company`. Se retira `/api/app-data`.
+- **Permisos en el servidor:** Lectura no puede guardar nada; planes, empresa y anulación de pagos son de administradores.
+- **Un cliente, un plan:** se asigna en la ficha, sin crear una conexión aparte. La ficha es una sola página.
+- **Pagos:** se aplican a la factura más antigua y un reintento no los duplica.
+- **Desarrollo:** `npm run dev` usa el mismo Worker que producción con una base local. Se retira el modo con datos de ejemplo en el navegador.
+- **Retirado:** monitoreo, dispositivos, eventos, avisos de WhatsApp, conexiones y equipos de red, gastos, cierres de caja, fotos y documentos, historial automático, búsqueda global y descarga del respaldo en JSON. El backend Python queda archivado en `backend/`.
+
+## Recuperación de acceso
+- **Empresas → Recuperar acceso:** contraseña temporal para el administrador de una empresa que olvidó la suya. Migración D1 `0005_access_recovery`.
+- Con una contraseña temporal, o la inicial de una empresa nueva, el panel obliga a crear una propia antes de continuar.
+- Cada empresa ve en Configuración → Usuarios lo que hizo el administrador de la plataforma: alta, suspensión, reactivación y contraseñas temporales.
+- Al cambiar la contraseña, la nueva debe ser distinta de la actual.
+
 ## Varias empresas
 - **Empresas** en Configuración, para el administrador de la plataforma: alta con su primer administrador, cambio de nombre y suspensión. Migración D1 `0004_companies`.
 - **Corregido (importante):** si en un navegador se entraba con otra empresa, una pestaña que seguía abierta podía guardar los datos de la primera en la segunda. Ahora la API lo rechaza y pide volver a entrar.
@@ -197,4 +214,3 @@
 - Se añadieron workspaces npm para web, API Hono, esquema Drizzle/D1 y tipos compartidos.
 - Se añadió `GET /api/health`, configuración Wrangler para assets SPA, bindings de D1/R2 y un esquema inicial con entidades tenant-scoped.
 - Se documentaron los límites de esta fase: sin auth SaaS, CRUD cloud, R2 activo, agente Python ni despliegue.
-

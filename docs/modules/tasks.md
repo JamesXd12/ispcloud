@@ -1,11 +1,7 @@
 # Tareas
-Ruta `/admin/tareas`. Archivos `modules/admin/tasks/TasksPage.tsx` y `components/TaskBoard.tsx`.
+Ruta `/admin/tareas`. Tabla `tasks`. API: `/api/tasks`.
 
-- Tipos: instalación, mantenimiento, soporte técnico, corte, reconexión y otra.
-- Las acciones de suspensión y reconexión se gestionan en Cortes; aquí se coordinan las tareas de campo asociadas.
-- Estados: pendiente, en proceso, completada. Prioridad alta/media/baja. Fecha, hora, responsable y cliente opcional.
-- Resumen en línea: para hoy, en proceso, atrasadas y completadas hoy.
-- Vista **Lista** (por defecto): agrupada en atrasadas, hoy, mañana y próximos días; check para completar y píldora de estado que avanza pendiente → en proceso → completada.
-- Vista **Tablero**: columnas por estado con botones Iniciar / Completar / Reabrir.
-- Búsqueda, filtro por tipo (con contadores) y por estado (solo en lista). La vista elegida se recuerda.
-- Crear, editar y eliminar (con confirmación). La ficha del cliente reutiliza el componente filtrado por cliente.
+- Tipos: instalación, soporte y otra. Cliente, responsable y detalles opcionales; el responsable es texto libre, no un usuario.
+- Flujo: `pendiente` → `en_proceso` → `completada`, con un botón por paso. Una completada se puede reabrir.
+- «Por hacer» agrupa en atrasadas, hoy y próximas. «Completadas» muestra las más recientes.
+- Desde el celular se puede escribir al cliente por WhatsApp o abrir su ficha.
