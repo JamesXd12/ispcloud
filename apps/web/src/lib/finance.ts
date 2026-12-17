@@ -3,6 +3,7 @@
  * gastos registrados a mano, para que Finanzas tenga una sola lista y un solo
  * cálculo de "entró / salió / quedó".
  */
+import { downloadCsv } from '@/lib/csv';
 import { expenseCategory, movementKind } from '@/lib/labels';
 import type { AppData } from '@/lib/repository';
 import type { FinancialExpense, MovementKind, PaymentMethod } from '@/types';
@@ -44,17 +45,11 @@ export function totals(movements: Movement[]): Totals {
   return { income, expense, net: income - expense };
 }
 
-/** Exporta en CSV (separado por `;` para que Excel en español lo abra en columnas). */
+/** Exporta el libro en CSV; los gastos van en negativo. */
 export function downloadMovementsCsv(movements: Movement[], fileName: string) {
-  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
-  const lines = [
-    ['Fecha', 'Tipo', 'Categoría', 'Concepto', 'Forma de pago', 'Monto'].join(';'),
-    ...movements.map(item => [item.date, item.kind === 'ingreso' ? 'Ingreso' : 'Egreso', escape(item.category), escape(item.concept), item.method,
-      (item.kind === 'ingreso' ? item.amount : -item.amount).toFixed(2).replace('.', ',')].join(';')),
-  ];
-  const blob = new Blob([`﻿${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadCsv([
+    ['Fecha', 'Tipo', 'Categoría', 'Concepto', 'Forma de pago', 'Monto'],
+    ...movements.map(item => [item.date, item.kind === 'ingreso' ? 'Ingreso' : 'Egreso', item.category, item.concept, item.method,
+      (item.kind === 'ingreso' ? item.amount : -item.amount).toFixed(2).replace('.', ',')]),
+  ], fileName);
 }

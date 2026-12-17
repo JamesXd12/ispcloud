@@ -16,4 +16,4 @@ Objetivo: revisar ingresos cobrados, gastos registrados y caja. Las facturas y p
 - `buildMovements` une pagos y movimientos manuales en un solo libro.
 
 ## Límites
-Datos locales a este navegador. No hay contabilidad de doble partida, conciliación bancaria, facturación electrónica/SRI, cajas por cajero ni gastos recurrentes automáticos.
+En modo local los datos viven en este navegador; en la versión publicada, en los datos de la empresa. No hay contabilidad de doble partida, conciliación bancaria, facturación electrónica/SRI, cajas por cajero ni gastos recurrentes automáticos.

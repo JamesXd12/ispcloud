@@ -7,6 +7,7 @@ import * as seed from '@/data/mock';
 import { fileStorage } from '@/lib/fileStorage';
 import { nowIsoMinutes } from '@/lib/format';
 import { ApiError, apiRequest } from '@/api/client';
+import { settleInvoices } from '@/lib/billing';
 import { mergeChanges } from '@/lib/mergeChanges';
 import { notify } from '@/components/Toast';
 import type { ActivityType, CashClosure, Customer, CustomerActivity, CustomerAttachment, CustomerNote, CutEvent, FinancialExpense, Invoice, NetworkDevice, Payment, Plan, Service, Task } from '@/types';
@@ -28,10 +29,11 @@ export interface AppData {
   customerActivity: CustomerActivity[];
 }
 
-/** Nombre con el que se firman notas e historial; lo fija `AuthProvider` al iniciar sesión. */
+/** Quién firma notas, pagos e historial y si su rol puede guardar; lo fija `AuthProvider` al iniciar sesión. */
 let currentUserName = 'Administrador';
+let canWrite = true;
 export const getCurrentUserName = () => currentUserName;
-export const setCurrentUserName = (name: string) => { currentUserName = name; };
+export const setCurrentUser = (name: string, writable: boolean) => { currentUserName = name; canWrite = writable; };
 
 /** Cambia la versión cuando el modelo de datos cambie para descartar datos viejos del navegador. */
 const STORAGE_KEY = 'isp-cloud-demo-v3';
@@ -69,7 +71,7 @@ function loadData(): AppData {
   }
 }
 
-let data = CLOUD_MODE ? emptyData() : loadData();
+let data = CLOUD_MODE ? emptyData() : withCurrentStatuses(loadData());
 let cloudWriteQueue = Promise.resolve();
 /** Último estado que se sabe guardado en la nube y su versión: base para detectar y combinar cambios ajenos. */
 let synced = data;
@@ -84,11 +86,27 @@ export const subscribeToAppData = (listener: () => void): (() => void) => {
   return () => listeners.delete(listener);
 };
 
+/** Datos con el estado de las facturas al día (pagadas y vencidas). */
+function withCurrentStatuses(next: AppData): AppData {
+  const invoices = settleInvoices(next.invoices, next.payments);
+  return invoices === next.invoices ? next : { ...next, invoices };
+}
+
 /** Reemplaza el estado inicial de nube con los datos del tenant autenticado. */
 export function hydrateCloudData(next: CloudSnapshot) {
-  data = synced = next.data;
+  data = synced = withCurrentStatuses(next.data);
   cloudVersion = next.version;
   listeners.forEach(listener => listener());
+}
+
+/** Trae lo que guardaron otras personas. No hace nada si hay cambios propios sin guardar. */
+export function refreshCloudData() {
+  if (!CLOUD_MODE) return;
+  cloudWriteQueue = cloudWriteQueue.then(async () => {
+    if (data !== synced) return;
+    const latest = await apiRequest<CloudSnapshot>('/api/app-data');
+    if (data === synced && latest.version !== cloudVersion) hydrateCloudData(latest);
+  }).catch(() => { /* Sin conexión se conserva lo que ya está en pantalla; se reintenta luego. */ });
 }
 
 /**
@@ -114,17 +132,18 @@ async function saveToCloud() {
       const latest = await apiRequest<CloudSnapshot>('/api/app-data');
       const merged = mergeChanges(synced, data, latest.data);
       hydrateCloudData(latest);
-      data = merged;
+      data = withCurrentStatuses(merged);
       listeners.forEach(listener => listener());
     }
   }
 }
 
 function commit(next: AppData) {
-  data = next;
+  if (!canWrite) { notify('Tu rol no permite guardar cambios.', 'bad'); return; }
+  data = withCurrentStatuses(next);
   if (CLOUD_MODE) {
     cloudWriteQueue = cloudWriteQueue.then(saveToCloud).catch(caught => {
-      notify(caught instanceof ApiError && caught.status === 403 ? caught.message : 'No se pudo guardar en la nube. Revisa tu conexión y vuelve a intentar.', 'bad');
+      notify(caught instanceof ApiError && (caught.status === 403 || caught.status === 413) ? caught.message : 'No se pudo guardar en la nube. Revisa tu conexión y vuelve a intentar.', 'bad');
     });
   } else {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { /* La sesión sigue funcionando aunque el navegador no permita guardar. */ }
@@ -176,6 +195,35 @@ export function deleteAttachmentRecord(attachment: CustomerAttachment) {
   const label = attachment.kind === 'foto' ? 'Fotografía eliminada' : 'Documento eliminado';
   commit(withActivity({ ...data, attachments: data.attachments.filter(item => item.id !== attachment.id) }, attachment.customerId, attachment.kind, `${label}: ${attachment.name}`));
 }
+/** Alta de varios clientes a la vez; asigna los códigos a continuación del último. */
+export function importCustomers(customers: Omit<Customer, 'id' | 'code'>[]) {
+  const first = Number(nextCustomerCode().replace(/\D/g, ''));
+  const added = customers.map((customer, index): Customer => ({ ...customer, id: newId('c'), code: customerCode(first + index) }));
+  commit({ ...data, customers: [...added, ...data.customers] });
+}
+
+export const saveNetworkDevice = (device: NetworkDevice) => commit({ ...data, networkDevices: upsert(data.networkDevices, device) });
+export const deleteNetworkDevice = (deviceId: string) => commit({ ...data, networkDevices: data.networkDevices.filter(device => device.id !== deviceId) });
+
+export const saveInvoice = (invoice: Invoice) => commit({ ...data, invoices: upsert(data.invoices, invoice) });
+
+/** Guarda las mensualidades y mueve la fecha límite de pago de esos clientes. */
+export function addMonthlyInvoices(invoices: Invoice[], dueDate: string) {
+  const billed = new Set(invoices.map(invoice => invoice.customerId));
+  commit({
+    ...data,
+    invoices: [...invoices, ...data.invoices],
+    customers: data.customers.map(customer => billed.has(customer.id) ? { ...customer, nextCutDate: dueDate } : customer),
+  });
+}
+
+/** Anula una factura sin pagos. Con pagos no se elimina, para no perder el dinero registrado. */
+export function deleteInvoice(invoiceId: string) {
+  if (data.payments.some(payment => payment.invoiceId === invoiceId)) return false;
+  commit({ ...data, invoices: data.invoices.filter(invoice => invoice.id !== invoiceId) });
+  return true;
+}
+
 export const saveService = (service: Service) => commit({ ...data, services: upsert(data.services, service) });
 export const savePlan = (plan: Plan) => commit({ ...data, plans: upsert(data.plans, plan) });
 export const saveTask = (task: Task) => commit({ ...data, tasks: upsert(data.tasks, task) });
@@ -208,17 +256,20 @@ export function recordCutEvent(event: CutEvent) {
   });
 }
 
-/** Restaura los datos de ejemplo (útil para volver a probar la demo). */
+/** Restaura los datos de ejemplo. Solo en modo local: en la nube reemplazaría los datos reales de la empresa. */
 export function resetDemoData() {
+  if (CLOUD_MODE) return;
   commit(copyInitialData());
   fileStorage.clear().catch(() => { /* Si IndexedDB no está disponible no hay archivos que borrar. */ });
 }
 
 export function newId(prefix: string) {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
+
+const customerCode = (number: number) => `CL-${String(number).padStart(4, '0')}`;
 
 export function nextCustomerCode() {
   const max = data.customers.reduce((highest, customer) => Math.max(highest, Number(customer.code?.replace(/\D/g, '')) || 0), 0);
-  return `CL-${String(max + 1).padStart(4, '0')}`;
+  return customerCode(max + 1);
 }

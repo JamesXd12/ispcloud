@@ -4,7 +4,7 @@ import { notify } from '@/components/Toast';
 import { expenseCategory, movementKind } from '@/lib/labels';
 import { localDateInput, money } from '@/lib/format';
 import { paymentMethods } from '@/lib/finance';
-import { newId, saveCashClosure, saveExpense } from '@/lib/repository';
+import { getCurrentUserName, newId, saveCashClosure, saveExpense } from '@/lib/repository';
 import type { CashClosure, ExpenseCategory, FinancialExpense, MovementKind, PaymentMethod } from '@/types';
 
 const categoriesFor = (kind: MovementKind) => (Object.keys(expenseCategory) as ExpenseCategory[]).filter(key => expenseCategory[key].kind === kind);
@@ -31,7 +31,7 @@ export function MovementForm({ movement, initialKind = 'egreso', onClose }: { mo
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) { setError('El monto debe ser mayor a cero.'); return; }
     saveExpense({ id: movement?.id ?? newId(income ? 'in' : 'eg'), kind, date, category, description: description.trim(), amount: value, method,
-      reference: reference.trim() || undefined, responsible: movement?.responsible ?? 'Administrador' });
+      reference: reference.trim() || undefined, responsible: movement?.responsible ?? getCurrentUserName() });
     notify(movement ? 'Movimiento actualizado' : income ? `Ingreso de ${money(value)} registrado` : `Gasto de ${money(value)} registrado`);
     onClose();
   }

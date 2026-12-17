@@ -1037,3 +1037,20 @@ a.network-mode:hover { border-color: var(--sidebar-text); }
 .user-menu-head span { color: var(--text-3); font-size: .78rem; overflow-wrap: anywhere; }
 .user-menu a, .user-menu button { display: flex; align-items: center; gap: .55rem; width: 100%; padding: .55rem .65rem; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; font-size: .86rem; text-align: left; text-decoration: none; cursor: pointer; }
 .user-menu a:hover, .user-menu button:hover { background: var(--surface-2); color: var(--text); }
+
+/* ---------- Rol Lectura: sin controles de escritura ---------- */
+.read-only [data-write]:not([data-write='lock']) { display: none; }
+.read-only [data-write='lock'] { pointer-events: none; }
+
+/* ---------- Primeros pasos ---------- */
+.first-steps { margin-bottom: 1.25rem; }
+.first-steps ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.first-steps li { display: flex; gap: .6rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: var(--r); }
+.first-steps a { display: flex; flex-direction: column; color: var(--text); font-size: .88rem; text-decoration: none; }
+.first-steps a span { color: var(--text-3); font-size: .8rem; }
+.first-steps a:hover strong { color: var(--accent); }
+.step-mark { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; border: 1.5px solid var(--border-strong); border-radius: 50%; }
+.first-steps .done .step-mark { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+
+/* Los estilos de los formularios no deben mostrar campos ocultos (p. ej. el selector de archivos de DropZone). */
+[hidden] { display: none !important; }

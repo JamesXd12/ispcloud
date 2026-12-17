@@ -75,7 +75,7 @@ export function PhotosSection({ customerId }: { customerId: string }) {
 
   return <div className="stack">
     {import.meta.env.PROD && <p className="muted small">Los archivos se guardan solo en este navegador hasta habilitar el almacenamiento R2.</p>}
-    <DropZone title="Arrastra fotografías aquí" hint={rule.hint} icon="image" accept={rule.extensions.map(ext => `.${ext}`).join(',')} busy={uploader.busy} onFiles={uploader.upload} />
+    <div data-write><DropZone title="Arrastra fotografías aquí" hint={rule.hint} icon="image" accept={rule.extensions.map(ext => `.${ext}`).join(',')} busy={uploader.busy} onFiles={uploader.upload} /></div>
     <UploadErrors errors={uploader.errors} onClose={uploader.clearErrors} />
 
     {photos.length === 0 ? <EmptyState icon="image" title="Sin fotografías" text="Sube la fachada del domicilio, la ONU o el router instalado y la evidencia de los trabajos técnicos." /> : <>
@@ -84,12 +84,12 @@ export function PhotosSection({ customerId }: { customerId: string }) {
         {photos.map((photo, index) => <li key={photo.id} className="photo-card">
           <button className="photo-thumb" onClick={() => setViewing(index)} aria-label={`Ver ${photo.description ?? photo.name}`}><Thumbnail attachment={photo} /></button>
           <div className="photo-info">
-            {photo.description ? <p>{photo.description}</p> : <button className="link-button add-description" onClick={() => setDescribing(photo)}><Icon name="plus" size={13} />Agregar descripción</button>}
+            {photo.description ? <p>{photo.description}</p> : <button data-write className="link-button add-description" onClick={() => setDescribing(photo)}><Icon name="plus" size={13} />Agregar descripción</button>}
             <small>{formatDateTime(photo.createdAt)}</small>
           </div>
           <div className="photo-actions">
-            <button className="btn btn-icon btn-sm photo-action" onClick={() => setDescribing(photo)} aria-label="Editar descripción"><Icon name="edit" size={14} /></button>
-            <button className="btn btn-icon btn-sm photo-action" onClick={() => setToDelete(photo)} aria-label="Eliminar fotografía"><Icon name="trash" size={14} /></button>
+            <button data-write className="btn btn-icon btn-sm photo-action" onClick={() => setDescribing(photo)} aria-label="Editar descripción"><Icon name="edit" size={14} /></button>
+            <button data-write className="btn btn-icon btn-sm photo-action" onClick={() => setToDelete(photo)} aria-label="Eliminar fotografía"><Icon name="trash" size={14} /></button>
           </div>
         </li>)}
       </ul>
@@ -133,9 +133,9 @@ function Lightbox({ photos, index, onIndex, onClose, onDescribe, onDelete }: {
     <header className="lightbox-bar">
       <div><strong>{photo.description ?? photo.name}</strong><span>{index + 1} de {photos.length} · {formatDateTime(photo.createdAt)} · {formatBytes(photo.size)}</span></div>
       <div className="lightbox-actions">
-        <button className="btn btn-icon lightbox-button" onClick={() => onDescribe(photo)} aria-label="Editar descripción"><Icon name="edit" size={17} /></button>
+        <button data-write className="btn btn-icon lightbox-button" onClick={() => onDescribe(photo)} aria-label="Editar descripción"><Icon name="edit" size={17} /></button>
         <button className="btn btn-icon lightbox-button" onClick={() => download(photo)} aria-label="Descargar"><Icon name="download" size={17} /></button>
-        <button className="btn btn-icon lightbox-button" onClick={() => onDelete(photo)} aria-label="Eliminar"><Icon name="trash" size={17} /></button>
+        <button data-write className="btn btn-icon lightbox-button" onClick={() => onDelete(photo)} aria-label="Eliminar"><Icon name="trash" size={17} /></button>
         <button className="btn btn-icon lightbox-button" onClick={onClose} aria-label="Cerrar visor" autoFocus><Icon name="x" size={18} /></button>
       </div>
     </header>
@@ -160,7 +160,7 @@ export function DocumentsSection({ customerId }: { customerId: string }) {
 
   return <div className="stack">
     {import.meta.env.PROD && <p className="muted small">Los archivos se guardan solo en este navegador hasta habilitar el almacenamiento R2.</p>}
-    <DropZone title="Arrastra documentos aquí" hint={rule.hint} icon="upload" accept={rule.extensions.map(ext => `.${ext}`).join(',')} busy={uploader.busy} onFiles={uploader.upload} />
+    <div data-write><DropZone title="Arrastra documentos aquí" hint={rule.hint} icon="upload" accept={rule.extensions.map(ext => `.${ext}`).join(',')} busy={uploader.busy} onFiles={uploader.upload} /></div>
     <UploadErrors errors={uploader.errors} onClose={uploader.clearErrors} />
 
     {documents.length === 0 ? <EmptyState icon="file" title="Sin documentos" text="Adjunta el contrato, la copia de cédula, planillas o cualquier archivo relacionado con este cliente." /> : <>
@@ -172,13 +172,13 @@ export function DocumentsSection({ customerId }: { customerId: string }) {
             <span className={`file-icon tone-${visual.tone}`}><Icon name={visual.icon} size={20} /><b>{extensionOf(file.name) || '?'}</b></span>
             <div className="file-main">
               <button className="link-button strong file-name" onClick={() => download(file)} title={`Descargar ${file.name}`}>{file.name}</button>
-              {file.description ? <p>{file.description}</p> : <button className="link-button add-description" onClick={() => setDescribing(file)}><Icon name="plus" size={13} />Agregar descripción</button>}
+              {file.description ? <p>{file.description}</p> : <button data-write className="link-button add-description" onClick={() => setDescribing(file)}><Icon name="plus" size={13} />Agregar descripción</button>}
             </div>
             <div className="file-meta"><span>{formatBytes(file.size)}</span><span>{formatDateTime(file.createdAt)}</span></div>
             <div className="row-buttons">
               <button className="btn btn-ghost btn-icon btn-sm" onClick={() => download(file)} aria-label={`Descargar ${file.name}`}><Icon name="download" size={15} /></button>
-              <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setDescribing(file)} aria-label="Editar descripción"><Icon name="edit" size={15} /></button>
-              <button className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => setToDelete(file)} aria-label={`Eliminar ${file.name}`}><Icon name="trash" size={15} /></button>
+              <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={() => setDescribing(file)} aria-label="Editar descripción"><Icon name="edit" size={15} /></button>
+              <button data-write className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => setToDelete(file)} aria-label={`Eliminar ${file.name}`}><Icon name="trash" size={15} /></button>
             </div>
           </li>;
         })}

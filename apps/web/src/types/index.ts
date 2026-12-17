@@ -98,8 +98,12 @@ export interface Service {
   routerModel?: string;
 }
 
-export interface Invoice { id: string; customerId: string; period: string; amount: number; status: InvoiceStatus; dueDate?: string }
-export interface Payment { id: string; invoiceId: string; customerId: string; method: PaymentMethod; amount: number; date: string }
+export interface Invoice { id: string; customerId: string; period: string; amount: number; status: InvoiceStatus; dueDate?: string;
+  /** Motivo de una factura suelta (instalación, equipo…). Sin concepto es la mensualidad. */
+  concept?: string }
+export interface Payment { id: string; invoiceId: string; customerId: string; method: PaymentMethod; amount: number; date: string;
+  /** Quién registró el pago. */
+  user?: string }
 
 /**
  * Movimiento de dinero registrado a mano (fuera de los pagos de facturas).

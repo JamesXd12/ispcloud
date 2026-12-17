@@ -31,7 +31,7 @@ export function ConnectionCard({ service, onEdit }: { service: Service; onEdit?:
       </div>
       <div className="connection-tools">
         {connected && <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setRefresh(value => value + 1)} aria-label="Consultar estado" disabled={loading}><Icon name="refresh" size={15} className={loading ? 'spin' : ''} /></button>}
-        {onEdit && <button className="btn btn-ghost btn-icon btn-sm" onClick={onEdit} aria-label="Editar conexión"><Icon name="edit" size={15} /></button>}
+        {onEdit && <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={onEdit} aria-label="Editar conexión"><Icon name="edit" size={15} /></button>}
       </div>
     </header>
     <div className="live-status">

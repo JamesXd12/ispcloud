@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { InvoiceForm } from '@/components/BillingForms';
 import { ConnectionCard } from '@/components/ConnectionCard';
 import { CutDialog } from '@/components/CutDialog';
 import { Icon, type IconName } from '@/components/Icon';
@@ -39,7 +40,7 @@ export default function CustomerDetailPage() {
   const requested = params.get('seccion');
   const tab: CustomerTab = isTab(requested) ? requested : 'resumen';
   const setTab = (next: CustomerTab) => setParams(next === 'resumen' ? {} : { seccion: next }, { replace: true });
-  const [dialog, setDialog] = useState<'edit' | 'pay' | 'service' | CutEventType | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'pay' | 'service' | 'invoice' | CutEventType | null>(null);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
 
@@ -67,10 +68,10 @@ export default function CustomerDetailPage() {
       <div className="page-actions">
         <a className="btn btn-ghost btn-icon" href={`tel:${customer.phone}`} aria-label="Llamar"><Icon name="phone" /></a>
         <a className="btn btn-ghost btn-icon" href={whatsappUrl(customer.phone)} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="message" /></a>
-        <button className="btn btn-secondary" onClick={() => setDialog('edit')}><Icon name="edit" size={16} />Editar</button>
-        {customer.status === 'activo' && <button className="btn btn-danger-soft" onClick={() => setDialog('suspension')}><Icon name="power" size={16} />Suspender</button>}
-        {customer.status === 'suspendido' && <button className="btn btn-secondary" onClick={() => setDialog('reconexion')}><Icon name="plug" size={16} />Reconectar</button>}
-        <button className="btn btn-primary" onClick={() => setDialog('pay')}><Icon name="wallet" size={16} />Cobrar</button>
+        <button data-write className="btn btn-secondary" onClick={() => setDialog('edit')}><Icon name="edit" size={16} />Editar</button>
+        {customer.status === 'activo' && <button data-write className="btn btn-danger-soft" onClick={() => setDialog('suspension')}><Icon name="power" size={16} />Suspender</button>}
+        {customer.status === 'suspendido' && <button data-write className="btn btn-secondary" onClick={() => setDialog('reconexion')}><Icon name="plug" size={16} />Reconectar</button>}
+        <button data-write className="btn btn-primary" onClick={() => setDialog('pay')}><Icon name="wallet" size={16} />Cobrar</button>
       </div>
     </header>
 
@@ -100,7 +101,7 @@ export default function CustomerDetailPage() {
             ['Dirección', customer.address ?? '—'],
             ['Sector', customer.sector ? `${customer.sector}, ${customer.city}` : customer.city],
             ['Ubicación', located ? <button className="link-button link-accent" onClick={() => setTab('ubicacion')}>{formatLatLng({ lat: customer.lat!, lng: customer.lng! })}</button>
-              : <button className="link-button link-accent" onClick={() => setTab('ubicacion')}>Registrar coordenadas</button>],
+              : <button data-write className="link-button link-accent" onClick={() => setTab('ubicacion')}>Registrar coordenadas</button>],
           ]} />
         </Panel>
         <Panel title="Expediente" icon="layers" className="span-2">
@@ -112,9 +113,9 @@ export default function CustomerDetailPage() {
           </div>
           {notes[0] && <button className="latest-note" onClick={() => setTab('informacion')}><span>Última nota</span>{notes[0].text}</button>}
         </Panel>
-        <Panel title="Conexión" icon="router" className="span-2" action={services.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setDialog('service')}><Icon name="plus" size={14} />Agregar</button>}>
+        <Panel title="Conexión" icon="router" className="span-2" action={services.length > 0 && <button data-write className="btn btn-ghost btn-sm" onClick={() => setDialog('service')}><Icon name="plus" size={14} />Agregar</button>}>
           {services.length === 0 ? <EmptyState icon="cable" title="Sin conexión registrada" text={customer.status === 'pendiente' ? 'La instalación está pendiente.' : undefined}
-            action={<button className="btn btn-secondary btn-sm" onClick={() => setDialog('service')}><Icon name="plus" size={14} />Agregar conexión</button>} /> :
+            action={<button data-write className="btn btn-secondary btn-sm" onClick={() => setDialog('service')}><Icon name="plus" size={14} />Agregar conexión</button>} /> :
             <div className="connection-grid">{services.map(service => <ConnectionCard key={service.id} service={service} onEdit={() => setEditingService(service)} />)}</div>}
         </Panel>
       </div>}
@@ -125,9 +126,9 @@ export default function CustomerDetailPage() {
       {tab === 'ubicacion' && <LocationSection customer={customer} />}
 
       {tab === 'cobros' && <div className="stack">
-        <h3 className="subsection-title">Facturas</h3>
+        <div className="section-title-row"><h3 className="subsection-title">Facturas</h3><button data-write className="btn btn-ghost btn-sm" onClick={() => setDialog('invoice')}><Icon name="plus" size={14} />Nueva factura</button></div>
         <DataTable<Invoice> rows={customerInvoices} emptyMessage="No hay facturas." columns={[
-          { header: 'Factura', render: item => <span className="mono">{item.id}</span> },
+          { header: 'Factura', render: item => <div className="cell-stack"><span className="mono">{item.id}</span><span>{item.concept ?? 'Mensualidad'}</span></div> },
           { header: 'Periodo', render: item => <span className="capitalize">{formatPeriod(item.period)}</span> },
           { header: 'Vence', render: item => formatDate(item.dueDate) },
           { header: 'Estado', render: item => <Badge tone={invoiceStatus[item.status].tone}>{invoiceStatus[item.status].label}</Badge> },
@@ -139,7 +140,7 @@ export default function CustomerDetailPage() {
           { header: 'Factura', render: item => <span className="mono">{item.invoiceId}</span> },
           { header: 'Método', render: item => item.method },
           { header: 'Monto', align: 'right', render: item => money(item.amount) },
-          { header: '', align: 'right', render: item => <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setEditingPayment(item)} aria-label="Editar pago"><Icon name="edit" size={15} /></button> },
+          { header: '', align: 'right', render: item => <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={() => setEditingPayment(item)} aria-label="Editar pago"><Icon name="edit" size={15} /></button> },
         ]} />
       </div>}
 
@@ -150,6 +151,7 @@ export default function CustomerDetailPage() {
 
     {dialog === 'edit' && <CustomerForm customer={customer} onClose={() => setDialog(null)} />}
     {dialog === 'pay' && <PaymentForm customerId={customer.id} onClose={() => setDialog(null)} />}
+    {dialog === 'invoice' && <InvoiceForm customerId={customer.id} onClose={() => setDialog(null)} />}
     {dialog === 'service' && <ServiceForm customerId={customer.id} onClose={() => setDialog(null)} />}
     {editingService && <ServiceForm service={editingService} customerId={customer.id} onClose={() => setEditingService(null)} />}
     {editingPayment && <PaymentForm payment={editingPayment} customerId={customer.id} onClose={() => setEditingPayment(null)} />}

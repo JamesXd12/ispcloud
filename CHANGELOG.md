@@ -1,5 +1,16 @@
 # Changelog
 
+## Facturación, importación y trabajo en equipo
+- **Corregido (importante):** en producción, Conexiones mostraba «Restablecer datos de ejemplo», que habría reemplazado los datos reales de la empresa. Ahora solo existe en modo local.
+- **Facturación:** generar las facturas del mes sin duplicar, facturas sueltas con concepto, anulación de las que no tienen pagos y paso automático a vencida. Antes no había forma de crear facturas, así que cobros y cortes no se podían usar con datos reales.
+- **Saldos:** los pagos proponen el saldo, no aceptan más de lo que se debe y los totales descuentan los abonos.
+- **Clientes:** importar y exportar en CSV, con revisión por fila antes de guardar.
+- **Equipos de red:** registro de routers y OLT para asignarlos a las conexiones.
+- **Primeros pasos:** guía en el resumen operativo para empresas nuevas.
+- **Rol Lectura:** ya no ve los controles de edición en los módulos administrativos.
+- **Varias personas:** los cambios de otros aparecen al volver a la pestaña o cada minuto. Pagos, cortes, tareas de corte y gastos quedan con el nombre de quien los registró.
+- **Datos y respaldo:** descarga de todos los registros y espacio usado, para administradores.
+
 ## Usuarios en la versión de Cloudflare
 - Configuración → Usuarios disponible en producción para administradores: alta con rol y contraseña inicial, edición, desactivación y asignación de contraseña. Migración D1 `0003_team_users`.
 - Varias personas pueden trabajar a la vez: los datos de la empresa llevan versión y los cambios simultáneos se combinan registro por registro, en lugar de que el último en guardar borre lo de los demás.

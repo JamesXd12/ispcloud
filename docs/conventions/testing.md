@@ -33,11 +33,13 @@ Cada prueba crea una base SQLite nueva aplicando las **migraciones reales** (`te
 ## API de Cloudflare (Vitest, 11 pruebas)
 En `apps/api/test/`. `users.test.ts` ejecuta el Worker sobre SQLite en memoria (`sqliteD1.ts`, usa `node:sqlite`, Node 22.13 o posterior) con las migraciones reales.
 
-## Frontend (Vitest, 27 pruebas)
+## Frontend (Vitest, 39 pruebas)
 Solo lógica pura, en Node, junto al archivo que prueban (`*.test.ts`):
 - `lib/validation.test.ts`: celular, cédula y RUC ecuatorianos (números sintéticos con dígito verificador válido), IP.
 - `lib/format.test.ts`: dinero, teléfonos, duraciones, "hace x", métricas sin dato ("—", nunca 0).
 - `lib/insights.test.ts`: saldo y regla "pendiente de corte".
+- `lib/billing.test.ts`: mensualidades sin duplicados, vencimiento y saldos.
+- `lib/customerCsv.test.ts`: lectura de CSV, importación y exportación de clientes.
 - `lib/finance.test.ts`: libro de movimientos y totales.
 - `api/client.test.ts`: errores por campo y detección de "servidor no disponible".
 - `lib/mergeChanges.test.ts`: combinación de cambios simultáneos de dos personas.

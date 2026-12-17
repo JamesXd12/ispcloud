@@ -32,15 +32,15 @@ export function CustomerDrawer({ customerId, onClose }: { customerId: string; on
       </div>}
       footer={<>
         <Link className="btn btn-ghost" to={`/admin/clientes/${customer.id}`}>Ficha completa <Icon name="chevronRight" size={15} /></Link>
-        {customer.status === 'suspendido' && <button className="btn btn-primary" onClick={() => setDialog('reconexion')}><Icon name="plug" size={16} />Reconectar</button>}
-        {canSuspend && <button className="btn btn-danger-soft" onClick={() => setDialog('suspension')}><Icon name="power" size={16} />Suspender</button>}
+        {customer.status === 'suspendido' && <button data-write className="btn btn-primary" onClick={() => setDialog('reconexion')}><Icon name="plug" size={16} />Reconectar</button>}
+        {canSuspend && <button data-write className="btn btn-danger-soft" onClick={() => setDialog('suspension')}><Icon name="power" size={16} />Suspender</button>}
       </>}>
 
       <div className="quick-actions">
         <a className="quick-action" href={`tel:${customer.phone}`}><Icon name="phone" />Llamar</a>
         <a className="quick-action" href={whatsappUrl(customer.phone)} target="_blank" rel="noreferrer"><Icon name="message" />WhatsApp</a>
-        <button className="quick-action" onClick={() => setDialog('pay')}><Icon name="wallet" />Cobrar</button>
-        <button className="quick-action" onClick={() => setDialog('edit')}><Icon name="edit" />Editar</button>
+        <button data-write className="quick-action" onClick={() => setDialog('pay')}><Icon name="wallet" />Cobrar</button>
+        <button data-write className="quick-action" onClick={() => setDialog('edit')}><Icon name="edit" />Editar</button>
       </div>
 
       {debt > 0 && <div className={`callout ${pendingCut ? 'warn' : 'info'}`}>
@@ -72,7 +72,7 @@ export function CustomerDrawer({ customerId, onClose }: { customerId: string; on
       </section>
 
       <section className="drawer-section">
-        <div className="section-title-row"><h3>Conexión y equipos</h3><button className="btn btn-ghost btn-sm" onClick={() => setDialog('service')}><Icon name="plus" size={14} />Agregar</button></div>
+        <div className="section-title-row"><h3>Conexión y equipos</h3><button data-write className="btn btn-ghost btn-sm" onClick={() => setDialog('service')}><Icon name="plus" size={14} />Agregar</button></div>
         {services.length === 0 ? <p className="muted">{customer.status === 'pendiente' ? 'Instalación pendiente: aún no hay equipos registrados.' : 'Sin conexiones registradas.'}</p> :
           services.map(service => <ConnectionCard key={service.id} service={service} onEdit={() => setEditingService(service)} />)}
       </section>

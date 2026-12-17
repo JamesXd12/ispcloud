@@ -98,8 +98,8 @@ export default function FinancePage() {
       actions={<>
         {view === 'movimientos' && <button className="btn btn-secondary" onClick={() => downloadMovementsCsv(rows, `movimientos-${month}.csv`)} disabled={rows.length === 0}><Icon name="external" size={15} />Exportar</button>}
         {view === 'caja'
-          ? <button className="btn btn-primary" onClick={() => setClosing(true)}><Icon name="check" size={16} />{closure ? 'Actualizar cierre' : 'Cerrar caja'}</button>
-          : <button className="btn btn-primary" onClick={() => setForm({ kind: 'egreso' })}><Icon name="plus" size={16} />Registrar gasto o ingreso</button>}
+          ? <button data-write className="btn btn-primary" onClick={() => setClosing(true)}><Icon name="check" size={16} />{closure ? 'Actualizar cierre' : 'Cerrar caja'}</button>
+          : <button data-write className="btn btn-primary" onClick={() => setForm({ kind: 'egreso' })}><Icon name="plus" size={16} />Registrar gasto o ingreso</button>}
       </>} />
 
     <div className="toolbar finance-toolbar">
@@ -182,9 +182,9 @@ export default function FinancePage() {
         { header: '', align: 'right', render: item => item.source === 'pago'
           ? <span className="muted small" title="Se edita desde Cobros">Cobro</span>
           : <div className="row-buttons">
-            <button className="btn btn-ghost btn-icon btn-sm" onClick={() => repeat(item)} aria-label={`Repetir ${item.concept} con fecha de hoy`} title="Repetir hoy"><Icon name="refresh" size={15} /></button>
-            <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setForm({ kind: item.kind, movement: item })} aria-label={`Editar ${item.concept}`}><Icon name="edit" size={15} /></button>
-            <button className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => remove(item)} aria-label={`Eliminar ${item.concept}`}><Icon name="trash" size={15} /></button>
+            <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={() => repeat(item)} aria-label={`Repetir ${item.concept} con fecha de hoy`} title="Repetir hoy"><Icon name="refresh" size={15} /></button>
+            <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={() => setForm({ kind: item.kind, movement: item })} aria-label={`Editar ${item.concept}`}><Icon name="edit" size={15} /></button>
+            <button data-write className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => remove(item)} aria-label={`Eliminar ${item.concept}`}><Icon name="trash" size={15} /></button>
           </div> },
       ]} />
     </>}

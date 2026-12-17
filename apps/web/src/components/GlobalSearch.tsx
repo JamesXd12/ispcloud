@@ -67,7 +67,7 @@ export default function GlobalSearch() {
                   <Link className="btn btn-ghost btn-sm" to={`/admin/clientes/${customer.id}`} onClick={() => setOpen(false)}>Ficha</Link>
                   <a className="btn btn-ghost btn-icon btn-sm" href={`tel:${customer.phone}`} aria-label={`Llamar a ${customer.name}`}><Icon name="phone" size={16} /></a>
                   <a className="btn btn-ghost btn-icon btn-sm" href={whatsappUrl(customer.phone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp a ${customer.name}`}><Icon name="message" size={16} /></a>
-                  <button className="btn btn-secondary btn-sm" onClick={() => { setCollectFrom(customer.id); setOpen(false); }}>Cobrar</button>
+                  <button data-write className="btn btn-secondary btn-sm" onClick={() => { setCollectFrom(customer.id); setOpen(false); }}>Cobrar</button>
                 </div>
               </article>
             ))}

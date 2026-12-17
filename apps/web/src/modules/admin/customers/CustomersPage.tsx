@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CustomerDrawer } from '@/components/CustomerDrawer';
 import { Icon } from '@/components/Icon';
+import { ImportCustomers } from '@/components/ImportCustomers';
 import { CustomerForm } from '@/components/RecordForms';
 import { Avatar, CustomerStatusBadge, DataTable, PageHeader, SearchInput, Segmented } from '@/components/ui';
 import { accountMatches, useAccounts, type CustomerAccount } from '@/lib/insights';
+import { downloadCsv } from '@/lib/csv';
+import { customersToCsv } from '@/lib/customerCsv';
 import { customerStatus } from '@/lib/labels';
-import { money, normalize } from '@/lib/format';
+import { localDateInput, money, normalize } from '@/lib/format';
 import { useAppData } from '@/lib/useAppData';
 
 type Filter = 'todos' | 'activo' | 'suspendido' | 'pendiente' | 'por-cortar' | 'deuda' | 'vencida';
@@ -39,6 +42,7 @@ export default function CustomersPage() {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const advancedStatuses: Filter[] = ['pendiente', 'por-cortar', 'vencida'];
   const [showAdvanced, setShowAdvanced] = useState(() => ['ip', 'equipo', 'router', 'tipo', 'ciudad', 'plan', 'identificador', 'etiqueta'].some(key => params.has(key)) || advancedStatuses.includes(params.get('estado') as Filter));
   const filter = (params.get('estado') as Filter | null) ?? 'todos';
@@ -91,7 +95,11 @@ export default function CustomersPage() {
 
   return <>
     <PageHeader title="Clientes" note={`${accounts.length} clientes registrados`}
-      actions={<button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />Nuevo cliente</button>} />
+      actions={<>
+        <button className="btn btn-ghost" disabled={rows.length === 0} onClick={() => downloadCsv(customersToCsv(rows.map(row => row.customer), plans), `clientes-${localDateInput()}.csv`)} title="Descarga los clientes del listado actual"><Icon name="download" size={16} />Exportar</button>
+        <button data-write className="btn btn-secondary" onClick={() => setImporting(true)}><Icon name="upload" size={16} />Importar</button>
+        <button data-write className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />Nuevo cliente</button>
+      </>} />
 
     <div className="toolbar">
       <SearchInput value={query} onChange={setQuery} placeholder="Nombre, código, cédula, teléfono o dirección" label="Buscar clientes" />
@@ -149,6 +157,7 @@ export default function CustomersPage() {
       ]} />
 
     {selectedId && <CustomerDrawer customerId={selectedId} onClose={() => updateParam('ver', null)} />}
+    {importing && <ImportCustomers onClose={() => setImporting(false)} />}
     {creating && <CustomerForm onClose={() => setCreating(false)} onSaved={customer => updateParam('ver', customer.id)} />}
   </>;
 }

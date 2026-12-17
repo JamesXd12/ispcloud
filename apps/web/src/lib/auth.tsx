@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authApi } from '@/api/auth';
 import { ApiError, SESSION_EXPIRED_EVENT } from '@/api/client';
-import { setCurrentUserName } from '@/lib/repository';
+import { setCurrentUser } from '@/lib/repository';
 import { LOCAL_DEMO_MODE } from '@/lib/runtime';
 import type { AuthUser, Role } from '@/types';
 
@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(LOCAL_DEMO_MODE ? 'authenticated' : 'loading');
   const [user, setUserState] = useState<AuthUser | null>(LOCAL_DEMO_MODE ? LOCAL_USER : null);
 
-  useEffect(() => { if (user && !LOCAL_DEMO_MODE) setCurrentUserName(user.name); }, [user]);
+  useEffect(() => { if (user && !LOCAL_DEMO_MODE) setCurrentUser(user.name, user.role !== 'lectura'); }, [user]);
 
   const refresh = useCallback(async () => {
     if (LOCAL_DEMO_MODE) { setUserState(LOCAL_USER); setStatus('authenticated'); return; }

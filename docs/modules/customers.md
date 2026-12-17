@@ -7,7 +7,13 @@ Rutas `/admin/clientes` y `/admin/clientes/:customerId`.
 - Filtros avanzados combinables y compartibles por URL: IP parcial, router/OLT de red, modelo del router del cliente, tipo de conexión, ciudad/zona, plan, ONU/serial/MAC/PPPoE/puerto, etiqueta y conexión sin equipo asignado.
 - El contador y la tabla se actualizan con todos los filtros combinados; al filtrar conexiones, la fila muestra la conexión coincidente.
 - Tabla con orden por columna: cliente, contacto, plan y precio, conexión, estado y saldo.
-- Al hacer clic en una fila se abre el panel lateral (`CustomerDrawer`, `?ver=<id>`): acciones rápidas (llamar, WhatsApp, cobrar, editar), aviso de saldo, plan, contacto, conexiones con estado en vivo simulado, últimos cortes y botón de suspender/reconectar.
+- Al hacer clic en una fila se abre el panel lateral (`CustomerDrawer`, `?ver=<id>`): acciones rápidas (llamar, WhatsApp, cobrar, editar), aviso de saldo, plan, contacto, conexiones, últimos cortes y botón de suspender/reconectar.
+
+### Importar y exportar (CSV)
+- **Importar** (`ImportCustomers`, reglas en `lib/customerCsv.ts`): columnas Nombre, Celular y Ciudad obligatorias; Cédula o RUC, Correo, Dirección, Sector, Plan, Estado, Fecha límite y Etiquetas opcionales. Hay una plantilla descargable.
+- Acepta `;`, `,` o tabulador, UTF-8 o la codificación de Windows, y repone el cero inicial que Excel borra en celulares y cédulas.
+- Muestra cuántos clientes se van a crear y qué filas tienen problemas; solo guarda al confirmar. Omite los que ya existen (misma cédula/RUC, o mismo nombre y celular). No actualiza clientes existentes ni importa conexiones.
+- **Exportar** descarga el listado filtrado con las mismas columnas.
 
 ## Ficha y expediente digital (`CustomerDetailPage`)
 La pestaña activa vive en la URL (`?seccion=informacion|fotos|documentos|ubicacion|cobros|tareas|historial`), así recargar o volver atrás no pierde el contexto. Las secciones del expediente están en `modules/admin/customers/profile/`.

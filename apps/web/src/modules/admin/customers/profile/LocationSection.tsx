@@ -3,6 +3,7 @@ import { Icon } from '@/components/Icon';
 import { MapPicker } from '@/components/MapPicker';
 import { notify } from '@/components/Toast';
 import { InfoList, Panel } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 import { directionsUrl, distanceKm, formatLatLng, googleMapsUrl, isValidLatLng, parseLatLng, type LatLng } from '@/lib/geo';
 import { saveCustomerLocation } from '@/lib/repository';
 import { useAppData } from '@/lib/useAppData';
@@ -13,17 +14,18 @@ const pointOf = (customer: Customer): LatLng | null => customer.lat !== undefine
 /** "Ubicación del cliente": dirección, referencia y coordenadas con mapa. */
 export function LocationSection({ customer }: { customer: Customer }) {
   const point = pointOf(customer);
+  const canEdit = useAuth().can('operador');
   const [editing, setEditing] = useState(!point);
   const neighbors = useNearbyCustomers(customer, point);
 
-  if (editing) return <LocationForm customer={customer} onDone={() => setEditing(false)} canCancel={Boolean(point)} />;
+  if (editing && canEdit) return <LocationForm customer={customer} onDone={() => setEditing(false)} canCancel={Boolean(point)} />;
 
   return <div className="location-layout">
     <div className="location-map">
       <MapPicker value={point} height={380} label={`Ubicación de ${customer.name}`} />
     </div>
     <div className="stack">
-      <Panel title="Dirección" icon="mapPin" action={<button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}><Icon name="edit" size={14} />Modificar</button>}>
+      <Panel title="Dirección" icon="mapPin" action={<button data-write className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}><Icon name="edit" size={14} />Modificar</button>}>
         <InfoList items={[
           ['Dirección', customer.address ?? '—'],
           ['Sector', customer.sector ?? '—'],

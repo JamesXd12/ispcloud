@@ -1,11 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Modal } from '@/components/overlays';
 import { notify } from '@/components/Toast';
+import { invoiceBalance, paidByInvoice } from '@/lib/billing';
 import { useAppData } from '@/lib/useAppData';
 import { isValidEcuadorId, isValidEcuadorPhone, isValidEcuadorRuc, isValidIp } from '@/lib/validation';
-import { newId, nextCustomerCode, saveCustomer, savePayment, saveService } from '@/lib/repository';
+import { getCurrentUserName, newId, nextCustomerCode, saveCustomer, savePayment, saveService } from '@/lib/repository';
 import { localDateInput, money } from '@/lib/format';
-import type { Customer, CustomerStatus, Payment, PaymentMethod, Service, ServiceType } from '@/types';
+import type { Customer, CustomerStatus, Invoice, Payment, PaymentMethod, Service, ServiceType } from '@/types';
 
 /** Modal con formulario y aviso de demo. Se mantiene el nombre por compatibilidad. */
 export function FormDialog({ title, subtitle, onClose, children }: { title: string; subtitle?: ReactNode; onClose: () => void; children: ReactNode }) {
@@ -133,34 +134,40 @@ export function ServiceForm({ service, customerId, onClose }: { service?: Servic
   </FormDialog>;
 }
 
-export function PaymentForm({ customerId, payment, onClose }: { customerId?: string; payment?: Payment; onClose: () => void }) {
-  const { customers, invoices } = useAppData();
+export function PaymentForm({ customerId, invoiceId: requestedInvoice, payment, onClose }: { customerId?: string; invoiceId?: string; payment?: Payment; onClose: () => void }) {
+  const { customers, invoices, payments } = useAppData();
+  // Al editar, el propio pago no cuenta para calcular cuánto queda por cobrar.
+  const paid = paidByInvoice(payments.filter(item => item.id !== payment?.id));
+  const balanceOf = (invoice?: Invoice) => invoice ? invoiceBalance(invoice.id === payment?.invoiceId ? { ...invoice, status: 'pendiente' } : invoice, paid) : 0;
   const [owner, setOwner] = useState(payment?.customerId ?? customerId ?? customers[0]?.id ?? '');
   const unpaidInvoices = invoices.filter(invoice => invoice.customerId === owner && (invoice.status !== 'pagada' || invoice.id === payment?.invoiceId));
-  const [invoiceId, setInvoiceId] = useState(payment?.invoiceId ?? unpaidInvoices[0]?.id ?? '');
+  const initialInvoice = unpaidInvoices.find(invoice => invoice.id === requestedInvoice) ?? unpaidInvoices[0];
+  const [invoiceId, setInvoiceId] = useState(payment?.invoiceId ?? initialInvoice?.id ?? '');
   const [method, setMethod] = useState<PaymentMethod>(payment?.method ?? 'Efectivo');
-  const [amount, setAmount] = useState(payment ? String(payment.amount) : String(unpaidInvoices[0]?.amount ?? ''));
+  const [amount, setAmount] = useState(payment ? String(payment.amount) : String(balanceOf(initialInvoice) || ''));
   const [error, setError] = useState('');
   function changeOwner(id: string) {
     setOwner(id);
     const first = invoices.find(invoice => invoice.customerId === id && invoice.status !== 'pagada');
-    setInvoiceId(first?.id ?? ''); setAmount(first ? String(first.amount) : '');
+    setInvoiceId(first?.id ?? ''); setAmount(first ? String(balanceOf(first)) : '');
   }
-  function changeInvoice(id: string) { setInvoiceId(id); setAmount(String(invoices.find(invoice => invoice.id === id)?.amount ?? '')); }
+  function changeInvoice(id: string) { setInvoiceId(id); setAmount(String(balanceOf(invoices.find(invoice => invoice.id === id)) || '')); }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError('');
     const numericAmount = Number(amount);
     if (!invoiceId || !unpaidInvoices.some(invoice => invoice.id === invoiceId)) return setError('Selecciona una factura pendiente o vencida del cliente.');
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) return setError('El monto debe ser mayor a cero.');
-    savePayment({ id: payment?.id ?? newId('P'), invoiceId, customerId: owner, method, amount: numericAmount, date: payment?.date ?? localDateInput() });
+    const balance = balanceOf(invoices.find(invoice => invoice.id === invoiceId));
+    if (numericAmount > balance + 0.004) return setError(`El saldo de esta factura es ${money(balance)}. Registra como máximo ese monto.`);
+    savePayment({ id: payment?.id ?? newId('P'), invoiceId, customerId: owner, method, amount: numericAmount, date: payment?.date ?? localDateInput(), user: payment ? payment.user : getCurrentUserName() });
     notify(payment ? 'Pago actualizado' : `Pago de ${money(numericAmount)} registrado`);
     onClose();
   }
   return <FormDialog title={payment ? 'Editar pago' : 'Registrar pago'} onClose={onClose}>
     <form className="record-form" onSubmit={submit}>
       <label>Cliente<select required disabled={Boolean(payment)} value={owner} onChange={event => changeOwner(event.target.value)}>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.code} · {customer.name}</option>)}</select></label>
-      <label>Factura<select required disabled={Boolean(payment)} value={invoiceId} onChange={event => changeInvoice(event.target.value)}><option value="">Selecciona una factura</option>{unpaidInvoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.id} · {invoice.period} · {money(invoice.amount)} · {invoice.status}</option>)}</select></label>
-      {unpaidInvoices.length === 0 && <p className="form-hint">Este cliente no tiene facturas pendientes.</p>}
+      <label>Factura<select required disabled={Boolean(payment)} value={invoiceId} onChange={event => changeInvoice(event.target.value)}><option value="">Selecciona una factura</option>{unpaidInvoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.concept ?? invoice.period} · saldo {money(balanceOf(invoice))} · {invoice.status} · {invoice.id}</option>)}</select></label>
+      {unpaidInvoices.length === 0 && <p className="form-hint">Este cliente no tiene facturas pendientes. Créalas en Facturas y pagos.</p>}
       <div className="form-grid">
         <label>Monto (USD)<input required type="number" min="0.01" step="0.01" value={amount} onChange={event => setAmount(event.target.value)} /></label>
         <label>Método<select value={method} onChange={event => setMethod(event.target.value as PaymentMethod)}><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></label>

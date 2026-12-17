@@ -39,8 +39,8 @@ export function NotesSection({ customerId }: { customerId: string }) {
             <header>
               <Badge tone={noteCategory[note.category].tone}>{noteCategory[note.category].label}</Badge>
               <div className="row-buttons">
-                <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setEditing(note.id)} aria-label="Editar nota"><Icon name="edit" size={15} /></button>
-                <button className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => setToDelete(note)} aria-label="Eliminar nota"><Icon name="trash" size={15} /></button>
+                <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={() => setEditing(note.id)} aria-label="Editar nota"><Icon name="edit" size={15} /></button>
+                <button data-write className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => setToDelete(note)} aria-label="Eliminar nota"><Icon name="trash" size={15} /></button>
               </div>
             </header>
             <p>{note.text}</p>
@@ -70,7 +70,7 @@ function NoteComposer({ customerId, note, onDone }: { customerId: string; note?:
     onDone?.();
   }
 
-  return <form className={`note-composer${note ? ' inline' : ''}`} onSubmit={submit}>
+  return <form data-write className={`note-composer${note ? ' inline' : ''}`} onSubmit={submit}>
     <div className="note-types" role="radiogroup" aria-label="Tipo de nota">
       {categories.map(item => <button type="button" role="radio" aria-checked={category === item} key={item}
         className={`note-type${category === item ? ` active tone-${noteCategory[item].tone}` : ''}`} onClick={() => setCategory(item)}>

@@ -3,10 +3,10 @@ import { Icon } from '@/components/Icon';
 import { Modal } from '@/components/overlays';
 import { isNetworkConnected } from '@/integrations';
 import { notify } from '@/components/Toast';
-import { changeServiceState, CURRENT_USER, reconnectionReasons, suspensionReasons } from '@/lib/cutActions';
+import { changeServiceState, reconnectionReasons, suspensionReasons } from '@/lib/cutActions';
 import { useAccounts } from '@/lib/insights';
 import { localDateInput, money } from '@/lib/format';
-import { newId, saveTask } from '@/lib/repository';
+import { getCurrentUserName, newId, saveTask } from '@/lib/repository';
 import type { CutEventType } from '@/types';
 
 /** Confirma una suspensión o reconexión, con motivo y opción de crear la tarea de campo. */
@@ -30,7 +30,7 @@ export function CutDialog({ customerId, type, onClose }: { customerId: string; t
     if (fieldTask) saveTask({
       id: newId('t'), title: suspend ? `Corte en campo · ${customer.name}` : `Reconexión en campo · ${customer.name}`,
       description: `${reason}${note ? ` — ${note}` : ''}`, category: suspend ? 'corte' : 'reconexion', status: 'pendiente',
-      priority: 'media', dueDate: localDateInput(), customerId, assignee: CURRENT_USER,
+      priority: 'media', dueDate: localDateInput(), customerId, assignee: getCurrentUserName(),
     });
     notify(result.message);
     onClose();
@@ -41,7 +41,7 @@ export function CutDialog({ customerId, type, onClose }: { customerId: string; t
       <div className={`cut-summary ${suspend ? 'bad' : 'ok'}`}>
         <Icon name={suspend ? 'power' : 'plug'} size={20} />
         <div>
-          <strong>{suspend ? 'El cliente perderá la navegación' : 'El cliente recuperará la navegación'}</strong>
+          <strong>{suspend ? 'El cliente quedará suspendido' : 'El cliente volverá a estar activo'}</strong>
           <span>{services.length ? services.map(service => `${service.type} · ${service.ip}`).join(' / ') : 'Sin conexiones registradas'}</span>
         </div>
         <span className="cut-debt">Saldo<b>{money(debt)}</b></span>

@@ -64,7 +64,7 @@ function removeTask(task: Task) {
 
 function StatusButton({ task }: { task: Task }) {
   const meta = taskStatus[task.status];
-  return <button className={`status-pill tone-${meta.tone}`} title={`Cambiar a ${taskStatus[nextStatus[task.status]].label}`} onClick={() => saveTask({ ...task, status: nextStatus[task.status] })}>
+  return <button data-write="lock" className={`status-pill tone-${meta.tone}`} title={`Cambiar a ${taskStatus[nextStatus[task.status]].label}`} onClick={() => saveTask({ ...task, status: nextStatus[task.status] })}>
     <span className="badge-dot" />{meta.label}
   </button>;
 }
@@ -74,7 +74,7 @@ function TaskRow({ task, customerName, onEdit, today }: { task: Task; customerNa
   const late = !done && task.dueDate < today;
   const category = taskCategory[task.category] ?? taskCategory.otra;
   return <li className={`task-row${done ? ' done' : ''}${late ? ' late' : ''}`}>
-    <button className="check" aria-pressed={done} aria-label={done ? 'Reabrir tarea' : 'Completar tarea'} onClick={() => saveTask({ ...task, status: done ? 'pendiente' : 'completada' })}>{done && <Icon name="check" size={13} />}</button>
+    <button data-write="lock" className="check" aria-pressed={done} aria-label={done ? 'Reabrir tarea' : 'Completar tarea'} onClick={() => saveTask({ ...task, status: done ? 'pendiente' : 'completada' })}>{done && <Icon name="check" size={13} />}</button>
     <span className="task-when">{task.dueTime ?? 'Sin hora'}{late && <small>{relativeDay(task.dueDate)}</small>}</span>
     <span className="cat-chip" title={category.label}><Icon name={category.icon} size={15} /></span>
     <div className="task-main">
@@ -87,8 +87,8 @@ function TaskRow({ task, customerName, onEdit, today }: { task: Task; customerNa
     </span>
     <StatusButton task={task} />
     <span className="row-actions">
-      <button className="btn btn-ghost btn-icon btn-sm" onClick={onEdit} aria-label={`Editar ${task.title}`}><Icon name="edit" size={15} /></button>
-      <button className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => removeTask(task)} aria-label={`Eliminar ${task.title}`}><Icon name="trash" size={15} /></button>
+      <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={onEdit} aria-label={`Editar ${task.title}`}><Icon name="edit" size={15} /></button>
+      <button data-write className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => removeTask(task)} aria-label={`Eliminar ${task.title}`}><Icon name="trash" size={15} /></button>
     </span>
   </li>;
 }
@@ -110,11 +110,11 @@ function TaskCard({ task, customerName, onEdit, today }: { task: Task; customerN
     </div>
     <footer>
       {task.status !== 'completada'
-        ? <button className="btn btn-secondary btn-sm" onClick={() => saveTask({ ...task, status: nextStatus[task.status] })}><Icon name={task.status === 'pendiente' ? 'play' : 'check'} size={14} />{task.status === 'pendiente' ? 'Iniciar' : 'Completar'}</button>
-        : <button className="btn btn-ghost btn-sm" onClick={() => saveTask({ ...task, status: 'pendiente' })}>Reabrir</button>}
+        ? <button data-write className="btn btn-secondary btn-sm" onClick={() => saveTask({ ...task, status: nextStatus[task.status] })}><Icon name={task.status === 'pendiente' ? 'play' : 'check'} size={14} />{task.status === 'pendiente' ? 'Iniciar' : 'Completar'}</button>
+        : <button data-write className="btn btn-ghost btn-sm" onClick={() => saveTask({ ...task, status: 'pendiente' })}>Reabrir</button>}
       <span className="row-actions">
-        <button className="btn btn-ghost btn-icon btn-sm" onClick={onEdit} aria-label={`Editar ${task.title}`}><Icon name="edit" size={15} /></button>
-        <button className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => removeTask(task)} aria-label={`Eliminar ${task.title}`}><Icon name="trash" size={15} /></button>
+        <button data-write className="btn btn-ghost btn-icon btn-sm" onClick={onEdit} aria-label={`Editar ${task.title}`}><Icon name="edit" size={15} /></button>
+        <button data-write className="btn btn-ghost btn-icon btn-sm danger-text" onClick={() => removeTask(task)} aria-label={`Eliminar ${task.title}`}><Icon name="trash" size={15} /></button>
       </span>
     </footer>
   </article>;
@@ -171,10 +171,10 @@ export function TaskBoard({ customerId, view = 'lista', showToolbar = true }: { 
       {view === 'lista' && <select className="select" value={statusFilter} onChange={event => setStatusFilter(event.target.value as StatusFilter)} aria-label="Mostrar">
         <option value="activas">Pendientes y de hoy</option><option value="todas">Todas</option><option value="completadas">Completadas</option>
       </select>}
-      <button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />Nueva tarea</button>
+      <button data-write className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />Nueva tarea</button>
     </div>}
     {showToolbar && <Segmented label="Filtrar por tipo" options={categoryOptions} value={category} onChange={setCategory} />}
-    {!showToolbar && <div className="section-actions"><button className="btn btn-secondary btn-sm" onClick={() => setCreating(true)}><Icon name="plus" size={15} />Nueva tarea</button></div>}
+    {!showToolbar && <div className="section-actions"><button data-write className="btn btn-secondary btn-sm" onClick={() => setCreating(true)}><Icon name="plus" size={15} />Nueva tarea</button></div>}
 
     {visible.length === 0 ? <EmptyState icon="calendar" title="No hay tareas para mostrar" text="Cambia los filtros o crea una tarea nueva." /> :
       view === 'lista'

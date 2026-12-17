@@ -14,14 +14,14 @@ export default function PlansPage() {
   const subscribers = (plan: Plan) => customers.filter(customer => customer.planId === plan.id && customer.status === 'activo').length;
   return <>
     <PageHeader title="Planes" note="Catálogo de velocidades y precios."
-      actions={<button className="btn btn-primary" onClick={() => setEditing(null)}><Icon name="plus" size={16} />Nuevo plan</button>} />
+      actions={<button data-write className="btn btn-primary" onClick={() => setEditing(null)}><Icon name="plus" size={16} />Nuevo plan</button>} />
     <DataTable<Plan> rows={plans} columns={[
       { header: 'Plan', sortValue: plan => plan.name, render: plan => <strong>{plan.name}</strong> },
       { header: 'Velocidad', sortValue: plan => plan.downMbps, render: plan => <div className="speed"><span>↓ {plan.downMbps} Mbps</span><span>↑ {plan.upMbps} Mbps</span></div> },
       { header: 'Clientes activos', align: 'right', sortValue: subscribers, render: subscribers },
       { header: 'Ingreso mensual', align: 'right', sortValue: plan => subscribers(plan) * plan.price, render: plan => money(subscribers(plan) * plan.price) },
       { header: 'Precio', align: 'right', sortValue: plan => plan.price, render: plan => <span className="amount">{money(plan.price)}</span> },
-      { header: '', render: plan => <button className="btn btn-ghost btn-sm" onClick={() => setEditing(plan)}><Icon name="edit" size={14} />Editar</button> },
+      { header: '', render: plan => <button data-write className="btn btn-ghost btn-sm" onClick={() => setEditing(plan)}><Icon name="edit" size={14} />Editar</button> },
     ]} />
     {editing !== false && <PlanEditor plan={editing ?? undefined} onClose={() => setEditing(false)} />}
   </>;

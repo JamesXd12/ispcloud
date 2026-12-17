@@ -5,6 +5,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { CustomerForm } from '@/components/RecordForms';
 import { TaskForm } from '@/components/TaskBoard';
 import { Avatar, EmptyState, PageHeader, Panel } from '@/components/ui';
+import { FirstSteps } from '@/modules/admin/overview/FirstSteps';
 import { useAccounts } from '@/lib/insights';
 import { taskCategory } from '@/lib/labels';
 import { formatDate, formatDateTime, localDateInput, money } from '@/lib/format';
@@ -57,9 +58,11 @@ export default function DashboardPage() {
   return <>
     <PageHeader title={greeting()} note={<span className="capitalize">{formatDate(today, { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
       actions={<>
-        <button className="btn btn-secondary" onClick={() => setCreating('customer')}><Icon name="plus" size={16} />Cliente</button>
-        <button className="btn btn-primary" onClick={() => setCreating('task')}><Icon name="plus" size={16} />Tarea</button>
+        <button data-write className="btn btn-secondary" onClick={() => setCreating('customer')}><Icon name="plus" size={16} />Cliente</button>
+        <button data-write className="btn btn-primary" onClick={() => setCreating('task')}><Icon name="plus" size={16} />Tarea</button>
       </>} />
+
+    <FirstSteps />
 
     {(cutDueToday > 0 || overdueTasks > 0 || pendingCut.length > 0) && <div className="day-brief" role="note">
       <Icon name="alert" size={17} />
@@ -99,7 +102,7 @@ export default function DashboardPage() {
               const done = task.status === 'completada';
               const late = task.dueDate < today;
               return <li key={task.id} className={`${done ? 'done' : ''}${late ? ' late' : ''}`}>
-                <button className="check" aria-label={done ? 'Marcar como pendiente' : 'Marcar como completada'} aria-pressed={done}
+                <button data-write="lock" className="check" aria-label={done ? 'Marcar como pendiente' : 'Marcar como completada'} aria-pressed={done}
                   onClick={() => saveTask({ ...task, status: done ? 'pendiente' : 'completada' })}>{done && <Icon name="check" size={13} />}</button>
                 <span className="agenda-time">{late ? 'Atrasada' : task.dueTime ?? '—'}</span>
                 <span className="cat-chip" title={taskCategory[task.category]?.label}><Icon name={taskCategory[task.category]?.icon ?? 'dots'} size={15} /></span>
@@ -124,7 +127,7 @@ export default function DashboardPage() {
                   <span>{overdueInvoices} {overdueInvoices === 1 ? 'factura vencida' : 'facturas vencidas'}{daysOverdue ? ` · ${daysOverdue} días` : ''}</span>
                 </Link>
                 <span className="amount bad">{money(debt)}</span>
-                <button className="btn btn-ghost btn-sm danger-text" onClick={() => setCutTarget(customer.id)}>Suspender</button>
+                <button data-write className="btn btn-ghost btn-sm danger-text" onClick={() => setCutTarget(customer.id)}>Suspender</button>
               </li>)}
             </ul>}
           {pendingCut.length > 5 && <p className="panel-foot">y {pendingCut.length - 5} más…</p>}

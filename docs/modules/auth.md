@@ -4,7 +4,7 @@
 
 En desarrollo, el acceso no pide usuario ni contraseña y no crea sesiones. El usuario “Administrador local” solo permite reutilizar la interfaz de permisos del panel. Usuarios, cambios de contraseña y registro central de actividad requieren habilitar el backend.
 
-**Rutas:** `/login` (pública, `noindex`) y `/admin/configuracion?seccion=cuenta|usuarios|actividad`.
+**Rutas:** `/login` (pública, `noindex`) y `/admin/configuracion?seccion=cuenta|usuarios|datos|actividad`.
 **Backend:** `backend/app/modules/auth/` (usuarios, sesiones, roles), `backend/app/modules/audit/` (registro de actividad), `backend/app/cli.py` (consola).
 
 ## Qué resuelve
@@ -27,10 +27,11 @@ El comando pide la contraseña sin mostrarla. Si alguien pierde el acceso y no q
 ## Versión de Cloudflare
 El Worker (`apps/api/src/index.ts`) aplica las mismas reglas de usuarios que se describen abajo, con estas diferencias:
 - **Contraseñas:** PBKDF2, de 12 a 128 caracteres. La sesión dura 7 días fijos.
-- **Roles:** Lectura no guarda cambios (403). Operador registra y edita clientes, cobros, tareas y finanzas. Administrador además gestiona usuarios. Los botones de edición de los módulos administrativos no se ocultan para Lectura: el cambio se rechaza al guardar y se deshace en pantalla.
+- **Roles:** Lectura no guarda cambios (403). Operador registra y edita clientes, cobros, tareas y finanzas. Administrador además gestiona usuarios. Para Lectura, los controles de edición se ocultan: llevan el atributo `data-write` (`data-write="lock"` los deja visibles pero sin acción) y `AdminLayout` agrega la clase `read-only`. Un control de escritura nuevo debe llevar ese atributo. La restricción real la aplica el servidor.
 - **Dueño:** la primera cuenta se guarda como `owner` y se muestra como Administrador, con los mismos permisos; otro administrador puede editarla.
 - **Usuarios:** `GET/POST /api/users`, `PUT /api/users/:id` y `POST /api/users/:id/password`, siempre limitados a la empresa de la sesión. Un correo solo puede pertenecer a una empresa.
-- **Cambios simultáneos:** `/api/app-data` lleva un número de versión. Si alguien guardó antes, la API responde 409 y el panel combina los cambios por registro (`src/lib/mergeChanges.ts`) y reintenta. Si dos personas editan el mismo registro, queda la última edición. Lo que guardan otros aparece al recargar o al guardar.
+- **Cambios simultáneos:** `/api/app-data` lleva un número de versión. Si alguien guardó antes, la API responde 409 y el panel combina los cambios por registro (`src/lib/mergeChanges.ts`) y reintenta. Si dos personas editan el mismo registro, queda la última edición. Lo que guardan otros aparece al volver a la pestaña o, con ella visible, cada minuto.
+- **Datos y respaldo** (Configuración, solo administradores): espacio usado del límite de 800 KB por empresa y descarga de todos los registros en JSON. No incluye archivos y todavía no se puede restaurar desde el panel.
 - **Sin registro de actividad:** la sección Actividad solo existe con el backend opcional.
 
 ## Roles

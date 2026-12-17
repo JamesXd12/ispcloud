@@ -66,6 +66,8 @@ function UserMenu() {
 
 export default function AdminLayout() {
   useSeo({ title: 'ISP Cloud | Administración', description: 'Panel privado.', noindex: true, path: '/admin' });
+  // Con el rol Lectura, los estilos ocultan los controles marcados con `data-write`; el permiso lo aplica el servidor.
+  const readOnly = !useAuth().can('operador');
   const [theme, toggleTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -103,7 +105,7 @@ export default function AdminLayout() {
   </NavLink>;
 
   return (
-    <div className={`shell${menuOpen ? ' menu-open' : ''}`}>
+    <div className={`shell${menuOpen ? ' menu-open' : ''}${readOnly ? ' read-only' : ''}`}>
       <aside className="sidebar" aria-label="Navegación principal">
         <div className="brand"><span className="brand-mark"><Icon name="logo" size={20} /></span><span>ISP Cloud</span></div>
         <nav className="nav">

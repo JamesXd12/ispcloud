@@ -5,11 +5,12 @@ import { useAuth } from '@/lib/auth';
 import { LOCAL_DEMO_MODE } from '@/lib/runtime';
 import { AccountSection } from '@/modules/settings/AccountSection';
 import { ActivitySection } from '@/modules/settings/ActivitySection';
+import { DataSection } from '@/modules/settings/DataSection';
 import { UsersSection } from '@/modules/settings/UsersSection';
 
-type Section = 'cuenta' | 'usuarios' | 'actividad';
+type Section = 'cuenta' | 'usuarios' | 'datos' | 'actividad';
 const ALL: SegmentOption<Section>[] = [
-  { value: 'cuenta', label: 'Mi cuenta' }, { value: 'usuarios', label: 'Usuarios' }, { value: 'actividad', label: 'Actividad' },
+  { value: 'cuenta', label: 'Mi cuenta' }, { value: 'usuarios', label: 'Usuarios' }, { value: 'datos', label: 'Datos y respaldo' }, { value: 'actividad', label: 'Actividad' },
 ];
 
 /** Cuenta propia (todos) y, para administradores, usuarios y registro de actividad. */
@@ -28,19 +29,21 @@ function LocalSettingsPage() {
 
 function ConnectedSettingsPage() {
   const { can } = useAuth();
-  // El registro de actividad todavía no existe en la versión de Cloudflare.
-  const sections = ALL.filter(option => option.value === 'cuenta' || (can('admin') && (option.value === 'usuarios' || !import.meta.env.PROD)));
+  // En Cloudflare todavía no hay registro de actividad; el respaldo solo aplica a los datos en la nube.
+  const hidden: Section = import.meta.env.PROD ? 'actividad' : 'datos';
+  const sections = ALL.filter(option => option.value === 'cuenta' || (can('admin') && option.value !== hidden));
   const [params, setParams] = useSearchParams();
   const requested = params.get('seccion') as Section | null;
   const section: Section = sections.some(option => option.value === requested) ? requested! : 'cuenta';
 
   return <>
-    <PageHeader title="Configuración" note={sections.length > 2 ? 'Tu cuenta, los usuarios del panel y el registro de actividad.' : sections.length > 1 ? 'Tu cuenta y los usuarios del panel.' : 'Tu cuenta y tu contraseña.'} />
+    <PageHeader title="Configuración" note={sections.length === 1 ? 'Tu cuenta y tu contraseña.' : import.meta.env.PROD ? 'Tu cuenta, los usuarios y los datos de la empresa.' : 'Tu cuenta, los usuarios del panel y el registro de actividad.'} />
     {sections.length > 1 && <div className="toolbar">
       <Segmented label="Sección" value={section} options={sections} onChange={value => setParams(value === 'cuenta' ? {} : { seccion: value }, { replace: true })} />
     </div>}
     {section === 'cuenta' && <AccountSection />}
     {section === 'usuarios' && <UsersSection />}
+    {section === 'datos' && <DataSection />}
     {section === 'actividad' && <ActivitySection />}
   </>;
 }

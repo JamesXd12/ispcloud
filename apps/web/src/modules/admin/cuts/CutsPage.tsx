@@ -58,12 +58,12 @@ export default function CutsPage() {
     {view === 'por-cortar' && <DataTable rows={filter(pendingCut)} emptyMessage="Ningún cliente activo con facturas vencidas. ¡Todo al día!" columns={[
       { header: 'Cliente', sortValue: row => row.customer.name, render: row => <CustomerCell account={row} /> },
       { header: 'Vencidas', sortValue: row => row.overdueInvoices, render: row => `${row.overdueInvoices} ${row.overdueInvoices === 1 ? 'factura' : 'facturas'}` },
-      { header: 'Atraso', sortValue: row => row.daysOverdue, render: row => <Badge tone={lateTone(row.daysOverdue)} dot={false}>{row.daysOverdue} días</Badge> },
+      { header: 'Atraso', sortValue: row => row.daysOverdue, render: row => <Badge tone={lateTone(row.daysOverdue)} dot={false}>{row.daysOverdue} {row.daysOverdue === 1 ? 'día' : 'días'}</Badge> },
       { header: 'Fecha límite', className: 'hide-md', render: row => row.customer.nextCutDate ? formatDate(row.customer.nextCutDate) : '—' },
       { header: 'Saldo', align: 'right', sortValue: row => row.debt, render: row => <span className="amount bad">{money(row.debt)}</span> },
       { header: 'Acciones', align: 'right', render: row => <div className="row-buttons">
-        <button className="btn btn-ghost btn-sm" onClick={() => setCollect(row.customer.id)}>Cobrar</button>
-        <button className="btn btn-danger-soft btn-sm" onClick={() => setAction({ customerId: row.customer.id, type: 'suspension' })}><Icon name="power" size={14} />Suspender</button>
+        <button data-write className="btn btn-ghost btn-sm" onClick={() => setCollect(row.customer.id)}>Cobrar</button>
+        <button data-write className="btn btn-danger-soft btn-sm" onClick={() => setAction({ customerId: row.customer.id, type: 'suspension' })}><Icon name="power" size={14} />Suspender</button>
       </div> },
     ]} />}
 
@@ -77,7 +77,7 @@ export default function CutsPage() {
       { header: 'Saldo', align: 'right', sortValue: row => row.debt, render: row => <span className="amount">{money(row.debt)}</span> },
       { header: 'Acciones', align: 'right', render: row => <div className="row-buttons">
         <a className="btn btn-ghost btn-sm" href={`${whatsappUrl(row.customer.phone)}?text=${encodeURIComponent(`Hola ${row.customer.name.split(' ')[0]}, le recordamos que su pago de internet vence pronto.`)}`} target="_blank" rel="noreferrer"><Icon name="message" size={14} />Recordar</a>
-        <button className="btn btn-secondary btn-sm" onClick={() => setCollect(row.customer.id)}>Cobrar</button>
+        <button data-write className="btn btn-secondary btn-sm" onClick={() => setCollect(row.customer.id)}>Cobrar</button>
       </div> },
     ]} />}
 
@@ -86,8 +86,8 @@ export default function CutsPage() {
       { header: 'Suspendido', render: row => { const event = lastSuspension(row.customer.id); return event ? <div className="cell-stack"><span>{formatDateTime(event.date)}</span><span>{event.reason}</span></div> : '—'; } },
       { header: 'Saldo', align: 'right', sortValue: row => row.debt, render: row => <span className={row.debt > 0 ? 'amount bad' : 'amount muted'}>{money(row.debt)}</span> },
       { header: 'Acciones', align: 'right', render: row => <div className="row-buttons">
-        {row.debt > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setCollect(row.customer.id)}>Cobrar</button>}
-        <button className="btn btn-primary btn-sm" onClick={() => setAction({ customerId: row.customer.id, type: 'reconexion' })}><Icon name="plug" size={14} />Reconectar</button>
+        {row.debt > 0 && <button data-write className="btn btn-ghost btn-sm" onClick={() => setCollect(row.customer.id)}>Cobrar</button>}
+        <button data-write className="btn btn-primary btn-sm" onClick={() => setAction({ customerId: row.customer.id, type: 'reconexion' })}><Icon name="plug" size={14} />Reconectar</button>
       </div> },
     ]} />}
 
